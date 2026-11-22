@@ -2,7 +2,21 @@
 
 A regional marketplace for surplus fabrics. This first implementation serves a searchable catalogue of supplier-held stock. Prices use integer euro cents per metre. Quantities are in metres and widths in centimetres.
 
-## Run locally
+## Start with GitHub Codespaces
+
+[Open StoffWende in GitHub Codespaces](https://codespaces.new/OdinakaDico/stoffwende?quickstart=1)
+
+Create the codespace on main. Docker Compose starts the catalogue automatically and seeds three sample fabrics on the first empty database. Open port 8000 in the Ports tab to view the API documentation. Try GET /api/fabrics with the city Augsburg. Each codespace has its own persistent development database. For an existing codespace, pull main and run **Codespaces: Rebuild Container**.
+
+## Start with local Docker
+
+Run `docker compose up --build` in the repository root and open http://localhost:8000. Stop with `docker compose down`. The named volume preserves catalogue edits on restart.
+
+## Frontend integration
+
+The current frontend directory contains the catalogue client. Push the frontend application on a feature branch with its dependency manifest, lockfile and start command. Once available, add its development server to Compose and proxy browser requests under /api to the API service (http://api:8000 from another Compose service).
+
+## Run locally with Python
 
 Use Python 3.11 or newer in a virtual environment. From the repository root:
 

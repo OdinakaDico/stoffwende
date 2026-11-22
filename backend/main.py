@@ -85,3 +85,10 @@ def fabric(fabric_id: int):
     if row is None:
         raise HTTPException(404, "Fabric not found")
     return dict(row)
+
+
+@app.get("/", include_in_schema=False)
+def api_home():
+    from fastapi.responses import RedirectResponse
+
+    return RedirectResponse("/docs")

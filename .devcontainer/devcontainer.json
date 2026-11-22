@@ -1,0 +1,13 @@
+{
+  "name": "StoffWende",
+  "dockerComposeFile": "../compose.yaml",
+  "service": "api",
+  "workspaceFolder": "/workspaces/stoffwende",
+  "remoteUser": "vscode",
+  "overrideCommand": false,
+  "shutdownAction": "stopCompose",
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    "8000": { "label": "StoffWende API", "onAutoForward": "openBrowserOnce" }
+  }
+}

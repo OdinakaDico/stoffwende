@@ -1,0 +1,18 @@
+services:
+  api:
+    build: .
+    working_dir: /workspaces/stoffwende
+    volumes:
+      - .:/workspaces/stoffwende
+      - catalogue-data:/data
+    environment:
+      STOFFWENDE_DB: /data/catalogue.sqlite3
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8000/api/fabrics', timeout=3).read()"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+volumes:
+  catalogue-data:
