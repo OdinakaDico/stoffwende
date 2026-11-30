@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#304f45">
+<title>Customer orders — Stoffwende</title>
+<link rel="icon" href="../static/images/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../static/css/output.css">
+<script src="../static/js/pricing.js" defer></script>
+<script src="../static/js/ui.js" defer></script>
+<script src="../static/js/marketplace.js" defer></script>
+<script src="../static/js/page-data.js" defer></script></head><body class="account-page" data-role="supplier" data-auth-required="supplier" data-page="supplier-orders">
+<div class="announcement-bar h-[31px] bg-green text-[#f7f2e9] flex items-center justify-center gap-[9px] text-[9px] tracking-[1.1px] phone:text-[7px] phone:h-[28px]">LEFTOVER FABRIC. FRESH POSSIBILITIES.</div>
+<header class="site-header phone:h-auto phone:min-h-[75px] phone:flex-wrap phone:py-[12px]">
+    <a href="supplier-marketplace.html" data-supplier-marketplace-link class="brand" aria-label="Stoffwende marketplace"><span class="brand-mark" aria-hidden="true">s<span>w</span></span>stoffwende<span class="brand-dot">.</span></a>
+    <nav class="header-actions flex-wrap" aria-label="Account navigation">
+      <a class="login-button" href="supplier-marketplace.html" data-supplier-marketplace-link>Marketplace</a>
+      <a class="login-button" href="supplier-workspace.html">Business profile</a>
+      <a class="login-button" href="supplier-orders.html" aria-current="page">Orders</a>
+      <a class="login-button" href="supplier-account.html">My account</a>
+      <button class="login-button" type="button" data-sign-out>Sign out</button></nav>
+  </header>
+
+<main class="account-main" aria-labelledby="orders-title"><div class="account-heading"><p class="eyebrow">SUPPLIER WORKSPACE</p><h1 id="orders-title">Customer orders</h1><p>Prepare orders, add tracking and confirm collection.</p></div>
+
+<div class="search-row mt-[20px]"><label class="search-box"><input type="search" data-table-search="orders-table" placeholder="Order number or fabric name" aria-label="Search orders" disabled></label></div>
+<section class="account-panel mt-[20px]" data-orders-empty><h2>No orders yet.</h2><p>Your orders will appear here.</p></section><div class="orders-table-wrap" role="region" aria-label="Order grid" tabindex="0" data-orders-table-wrap="" hidden=""><table class="orders-table" id="orders-table"><thead><tr><th>Order number</th><th>Fabric</th><th>Quantity</th><th class="orders-method">Fulfilment</th><th>Status</th><th class="orders-amount">Total</th><th>Details</th></tr></thead><tbody data-orders-body=""><tr data-table-empty hidden><td colspan="7">No orders match your search.</td></tr></tbody></table></div>
+<div class="flex flex-wrap items-center justify-between gap-[12px] mt-[18px]"><p class="hint">Download your order records.</p><button class="secondary" type="button" data-frontend-notice="This control is a layout placeholder." data-orders-export="" disabled>Export CSV</button></div></main>
+<footer><a href="supplier-marketplace.html" data-supplier-marketplace-link class="brand">stoffwende<span class="brand-dot">.</span></a><p>Good fabric deserves another beginning.</p><span>Germany · Stoffwende</span></footer>
+
+
+
+
+
+<script type="application/json" id="page-data">{}</script><div data-order-dialogs></div></body></html>

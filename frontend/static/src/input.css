@@ -1,0 +1,15 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "./tokens.css";
+@import "./components.css" layer(components);
+@import "./artwork.css";
+@source "../../templates/**/*.html";
+@source "../js/**/*.js";
+@theme inline { --color-paper:var(--paper); --color-cream:var(--white); --color-ink:var(--ink); --color-green:var(--green); --color-sage:var(--sage); --color-accent:var(--accent); --color-muted:var(--muted); --color-line:var(--line); --font-sans:var(--sans); --font-serif:var(--serif); }
+@custom-variant wide (@media (min-width:1500px));
+@custom-variant compact (@media (max-width:1150px));
+@custom-variant tablet (@media (max-width:900px));
+@custom-variant phone (@media (max-width:650px));
+@custom-variant narrow (@media (max-width:380px));
+@custom-variant small-phone (@media (max-width:480px));

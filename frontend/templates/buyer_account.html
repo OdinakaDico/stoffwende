@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#304f45">
+<title>My account — Stoffwende</title>
+<link rel="icon" href="../static/images/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../static/css/output.css">
+<script src="../static/js/pricing.js" defer></script>
+<script src="../static/js/ui.js" defer></script>
+<script src="../static/js/marketplace.js" defer></script>
+<script src="../static/js/buyer.js" defer></script>
+<script src="../static/js/page-data.js" defer></script></head><body class="account-page" data-role="buyer" data-page="account">
+<div class="announcement-bar h-[31px] bg-green text-[#f7f2e9] flex items-center justify-center gap-[9px] text-[9px] tracking-[1.1px] phone:text-[7px] phone:h-[28px]">LEFTOVER FABRIC. FRESH POSSIBILITIES.</div>
+<header class="site-header phone:h-auto phone:min-h-[75px] phone:flex-wrap phone:py-[12px]">
+    <a href="buyer_marketplace.html?view=buyer" class="brand" aria-label="Stoffwende marketplace"><span class="brand-mark" aria-hidden="true">s<span>w</span></span>stoffwende<span class="brand-dot">.</span></a>
+    <nav class="header-actions flex-wrap" aria-label="Account navigation">
+      <a class="login-button" href="buyer_orders.html">My orders</a>
+      <a class="login-button" href="buyer_account.html" aria-current="page">My account</a>
+      <a class="login-button" href="buyer_marketplace.html?view=buyer">Home</a>
+      <a class="bag-button" href="buyer_bag.html" aria-label="Open bag"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M5 7h14l1 14H4L5 7Z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg><span class="bag-label">Bag</span><span class="count">0</span></a>
+    <button class="login-button" type="button" data-sign-out>Sign out</button></nav>
+  </header>
+
+<main class="account-main" aria-labelledby="account-title"><div class="account-heading"><p class="eyebrow">BUYER ACCOUNT</p><h1 id="account-title">My account</h1><p data-account-summary=""></p></div>
+
+<div class="account-settings">
+
+<details class="account-panel account-accordion" name="settings"><summary><span>Change password</span><span class="accordion-mark" aria-hidden="true"></span></summary><div class="account-panel-body"><form class="seller-form checkout-fields" data-frontend-form="" method="post"><label class="span-2">Current password<input name="current_password" type="password" autocomplete="current-password" maxlength="128" required></label><label class="span-2">New password<input name="new_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><label class="span-2">Confirm new password<input name="confirmation" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><button class="primary span-2" type="submit">Save new password</button></form></div></details>
+<details class="account-panel account-accordion" name="settings"><summary><span>Billing address</span><span class="accordion-mark" aria-hidden="true"></span></summary><div class="account-panel-body"><form class="seller-form checkout-fields billing-editor" data-billing-form data-billing-editor="account" data-buyer-action="billing" method="post">
+<div class="billing-toolbar span-2"><p class="hint" data-billing-mode>View only</p><button class="secondary billing-edit" type="button" data-billing-edit aria-label="Edit billing address"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m16 3 5 5-12 12-6 1 1-6Z"></path><path d="m14 5 5 5"></path></svg><span>Edit</span></button></div>
+<label class="span-2">Full name<input name="name" autocomplete="billing name" maxlength="200" required readonly data-billing-input placeholder="Not added"></label><label class="span-2">Street and house number<input name="street" autocomplete="billing address-line1" maxlength="200" required readonly data-billing-input placeholder="Not added"></label><label class="">Postcode<input name="postcode" autocomplete="billing postal-code" maxlength="200" required readonly data-billing-input placeholder="Not added"></label><label class="">City<input name="city" autocomplete="billing address-level2" maxlength="200" required readonly data-billing-input placeholder="Not added"></label><label class="span-2">Country<input name="country" autocomplete="billing country-name" maxlength="200" required readonly data-billing-input placeholder="Not added"></label><div class="checkout-actions span-2" data-billing-actions hidden><button class="primary" type="submit" data-billing-save>Save address</button><button class="secondary" type="button" data-billing-cancel>Cancel</button></div><p class="hint span-2" data-billing-status role="status" aria-live="polite"></p></form></div></details>
+<details class="account-panel account-accordion" name="settings"><summary><span>Payment method</span><span class="accordion-mark" aria-hidden="true"></span></summary><div class="account-panel-body"><p data-payment-summary>No payment method saved.</p><form class="seller-form checkout-fields" data-payment-preference-form data-buyer-action="payment-method" method="post"><fieldset class="payment-options span-2"><legend>Choose a payment method</legend>
+<label class="payment-option"><input type="radio" name="payment_method" value="card" required><span><strong>Card</strong><small>Credit or debit card</small></span><span class="payment-badge" aria-hidden="true">CARD</span></label>
+<label class="payment-option"><input type="radio" name="payment_method" value="paypal" required><span><strong>PayPal</strong><small>Pay with your PayPal account</small></span><span class="payment-badge" aria-hidden="true">PayPal</span></label>
+<label class="payment-option"><input type="radio" name="payment_method" value="sepa" required><span><strong>SEPA direct debit</strong><small>Authorize payment from your bank account</small></span><span class="payment-badge" aria-hidden="true">SEPA</span></label></fieldset><p class="hint span-2">Save your preferred way to pay. Payment details are entered during payment.</p><button class="primary span-2" type="submit">Save payment preference</button><p class="hint span-2" data-payment-status role="status" aria-live="polite"></p></form></div></details>
+<details class="account-panel account-accordion account-danger" name="settings"><summary><span>Delete account</span><span class="accordion-mark" aria-hidden="true"></span></summary><div class="account-panel-body"><p>Review the confirmation before deleting your account.</p><button class="secondary" type="button" data-open-dialog="account-delete-dialog">Delete account</button></div></details>
+</div></main>
+<footer><a href="buyer_marketplace.html?view=buyer" class="brand">stoffwende<span class="brand-dot">.</span></a><p>Good fabric deserves another beginning.</p><span>Germany · Stoffwende</span></footer>
+
+
+
+
+
+<dialog id="login-dialog" aria-labelledby="login-title">
+  <div class="dialog-header">
+    <h2 id="login-title">Log in</h2>
+    <button class="close-button" type="button" data-close-dialog aria-label="Close login">×</button>
+  </div>
+  <div class="dialog-body">
+    <div class="login-options">
+      <div class="login-roles" role="group" aria-label="Account type">
+        <button class="secondary" type="button" data-login-role="supplier" aria-pressed="true">Supplier</button>
+        <button class="secondary" type="button" data-login-role="buyer" aria-pressed="false">Buyer</button>
+      </div>
+    </div>
+    <form class="seller-form login-form" id="login-form" data-frontend-form="" method="post">
+      <input type="hidden" value="supplier" name="role">
+      <div class="login-welcome">
+        <p class="eyebrow login-access">Supplier access</p>
+        <h3>Welcome back.</h3>
+        <p class="login-purpose">Sign in to manage your fabrics and orders.</p>
+      </div>
+      <label>Email<input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
+      <button class="text-button login-forgot" type="button" data-password-reset>Forgot password?</button>
+      <button class="primary" type="submit">Log in <span aria-hidden="true">↗</span></button>
+    </form>
+    <form class="seller-form login-form password-reset-form" id="password-reset-form" hidden data-frontend-form="" method="post">
+      <input type="hidden" value="supplier" name="role">
+      <p class="reset-intro">Enter your email to request a password reset link.</p>
+      <label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+      <button class="primary" type="submit">Request password reset</button>
+      <button class="text-button reset-back" type="button" data-back-to-login>Back to log in</button>
+    </form>
+  </div>
+</dialog>
+
+<dialog id="buyer-signup-dialog" class="buyer-signup-dialog" aria-labelledby="buyer-signup-title">
+  <div class="dialog-header">
+    <div><p class="eyebrow">BUYER ACCOUNT</p><h2 id="buyer-signup-title">Create buyer account</h2></div>
+    <button class="close-button" type="button" data-close-dialog aria-label="Close buyer signup">×</button>
+  </div>
+  <div class="dialog-body">
+    <p class="checkout-note">Create your account and keep track of your orders as you explore Stoffwende.</p>
+    <form class="seller-form checkout-fields" id="buyer-signup-form" data-frontend-form="" method="post">
+      <label class="span-2">Email<input name="email" type="email" required autocomplete="email" maxlength="254" placeholder="you@example.com"></label>
+      <label class="span-2">Password<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
+      <label class="span-2">Confirm password<input name="confirmation" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Enter your password again"></label>
+      <button class="primary full-width span-2" type="submit">Create account</button>
+    </form>
+  </div>
+</dialog>
+
+<dialog id="supplier-signup-dialog" aria-labelledby="supplier-signup-title">
+  <div class="dialog-header">
+    <div><p class="eyebrow">FOR TEXTILE SUPPLIERS</p><h2 id="supplier-signup-title">Create your supplier account</h2></div>
+    <button class="close-button" type="button" data-close-dialog aria-label="Close supplier signup">×</button>
+  </div>
+  <div class="dialog-body">
+    <form class="supplier-signup-form seller-form" id="supplier-signup-form" data-frontend-form="" method="post">
+      <label>Business name<input name="company" required maxlength="80" autocomplete="organization"></label>
+      <label>Business location<input name="city" required maxlength="80" autocomplete="address-level2"></label>
+      <label>Sign-in email<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+      <label>Password<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
+      <fieldset class="supplier-contact-fields span-2">
+        <legend>Business contact details <span>Optional</span></legend>
+        <p class="span-2">Shown on your business profile for buyers.</p>
+        <label class="span-2">Business website<input name="website" type="url" maxlength="500" placeholder="https://your-business.com"></label>
+        <label>Business inquiry email<input name="inquiry_email" type="email" maxlength="254" placeholder="info@your-business.com"></label>
+        <label>Business phone number<input name="phone" type="tel" maxlength="40" autocomplete="tel" placeholder="+49 …"></label>
+      </fieldset>
+      <label class="span-2">About your business<textarea name="bio" rows="3" maxlength="500"></textarea></label>
+      <button class="primary span-2" type="submit">Create supplier account <span aria-hidden="true">↗</span></button>
+    </form>
+  </div>
+</dialog>
+
+<dialog id="how-dialog" class="info-dialog" aria-labelledby="how-title">
+  <div class="dialog-header">
+    <div><p class="eyebrow">FROM LEFTOVER TO LOVED</p><h2 id="how-title">A small order. A fresh start.</h2></div>
+    <button class="close-button" type="button" data-close-dialog aria-label="Close how it works">×</button>
+  </div>
+  <div class="dialog-body">
+    <div class="steps">
+      <div class="step"><span>01</span><div><h3>Find your fabric.</h3><p>Browse surplus by type, price and location. Each supplier sets the minimum order and available quantity.</p></div></div>
+      <div class="step"><span>02</span><div><h3>See the full picture.</h3><p>Plan your purchase and compare the quantity, fabric cost and delivery total.</p></div></div>
+      <div class="step"><span>03</span><div><h3>Choose how it reaches you.</h3><p>Collect at the factory or choose delivery arranged by the supplier.</p></div></div>
+    </div>
+    <a class="primary full-width" href="buyer_marketplace.html?view=buyer" data-role-link="">Explore the fabrics <span aria-hidden="true">↗</span></a>
+  </div>
+</dialog>
+<dialog id="account-delete-dialog" class="info-dialog" aria-labelledby="delete-title"><div class="dialog-header"><h2 id="delete-title">Delete your account?</h2><button class="close-button" type="button" data-close-dialog aria-label="Close confirmation">×</button></div><div class="dialog-body"><p>Deleting your account removes your access. Order records may be retained where required.</p><form class="seller-form checkout-fields" data-frontend-form="" method="post"><label class="span-2">Current password<input name="password" type="password" autocomplete="current-password" required></label><label class="span-2"><input type="checkbox" name="confirmed" value="yes" required>I want to delete my account.</label><div class="checkout-actions span-2"><button class="secondary" type="button" data-close-dialog>Keep account</button><button class="primary account-delete-submit" type="submit">Delete my account</button></div></form></div></dialog>
+<script type="application/json" id="page-data">{}</script></body></html>
