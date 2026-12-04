@@ -1,6 +1,9 @@
 from contextlib import asynccontextmanager, closing
 from typing import Literal
 
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
+
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel
 
@@ -87,8 +90,22 @@ def fabric(fabric_id: int):
     return dict(row)
 
 
+frontend_dir = Path(__file__).resolve().parent.parent / "frontend"
+
+app.mount(
+    "/static",
+    StaticFiles(directory=frontend_dir / "static"),
+    name="static",
+)
+app.mount(
+    "/shop",
+    StaticFiles(directory=frontend_dir / "templates", html=True),
+    name="shop",
+)
+
+
 @app.get("/", include_in_schema=False)
 def api_home():
     from fastapi.responses import RedirectResponse
 
-    return RedirectResponse("/docs")
+    return RedirectResponse("/shop/")

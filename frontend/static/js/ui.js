@@ -1,0 +1,166 @@
+/* Standalone frontend interface controls. No accounts, requests or saved data. */
+(() => {
+  'use strict';
+  // Public-page preview only. A future backend supplies the verified account role.
+  if (document.body.hasAttribute('data-role-preview') && document.body.dataset.roleSource !== 'server') {
+    const preview = new URLSearchParams(location.search).get('view');
+    if (['guest', 'buyer', 'supplier'].includes(preview)) document.body.dataset.role = preview;
+  }
+  const pageRole = ['guest', 'buyer', 'supplier'].includes(document.body.dataset.role) ? document.body.dataset.role : 'guest';
+  document.body.dataset.role = pageRole;
+  const boundDialogs = new WeakSet();
+  const sessionActions = {};
+  let signingOut = false;
+  async function signOut(button) {
+    if (signingOut) return;
+    let status = button.parentElement.querySelector('[data-sign-out-status]');
+    if (!status) { status = document.createElement('span'); status.className = 'hint'; status.dataset.signOutStatus = ''; status.setAttribute('role', 'status'); button.after(status); }
+    if (!sessionActions.signOut && document.body.dataset.roleSource === 'server') { status.textContent = 'Sign out is not available yet. Please try again later.'; return; }
+    signingOut = true; button.disabled = true; button.setAttribute('aria-busy', 'true'); status.textContent = '';
+    try {
+      if (sessionActions.signOut) await sessionActions.signOut();
+      location.assign('index.html?view=guest');
+    } catch (error) { status.textContent = error.message || 'Sign out failed. Please try again.'; }
+    finally { signingOut = false; button.disabled = false; button.setAttribute('aria-busy', 'false'); }
+  }
+  function bindContent() {
+    // Shared public-page links keep their frontend layout context.
+    document.querySelectorAll('a[data-role-link]').forEach(link => {
+      const target = new URL(link.getAttribute('href'), location.href);
+      const page = target.pathname.split('/').pop();
+      if (page === 'buyer_marketplace.html' || page === 'supplier-marketplace.html') {
+        target.pathname = target.pathname.replace(/[^/]+$/, pageRole === 'supplier' ? 'supplier-marketplace.html' : 'buyer_marketplace.html');
+        if (pageRole === 'supplier') target.searchParams.delete('view');
+        else target.searchParams.set('view', pageRole);
+      } else {
+        target.searchParams.set('view', pageRole);
+      }
+      link.setAttribute('href', target.pathname.split('/').pop() + target.search + target.hash);
+    });
+    document.querySelectorAll('a[data-supplier-marketplace-link]').forEach(link => { link.setAttribute('href', 'supplier-marketplace.html'); });
+    document.querySelectorAll('[data-visible-roles]').forEach(element => {
+      element.hidden = !element.dataset.visibleRoles.split(/\s+/).includes(pageRole);
+    });
+    document.querySelectorAll('[data-buyer-only]').forEach(element => {
+      if (pageRole === 'supplier') element.hidden = true;
+    });
+    document.querySelectorAll('[data-supplier-only]').forEach(element => { element.hidden = pageRole !== 'supplier'; });
+
+    document.querySelectorAll('dialog').forEach(dialog => {
+      if (boundDialogs.has(dialog)) return;
+      boundDialogs.add(dialog);
+      dialog.addEventListener('click', event => {
+        if (event.target !== dialog) return;
+        const r = dialog.getBoundingClientRect();
+        if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.close();
+      });
+      dialog.addEventListener('close', () => {
+        if (!document.querySelector('dialog[open]')) {
+          document.body.classList.remove('scroll-lock');
+          openers.get(dialog)?.focus();
+        }
+      });
+    });
+    document.querySelectorAll('[data-delivery-toggle]').forEach(syncDelivery);
+  }
+  function syncDelivery(input) {
+    const fields = input.closest('form')?.querySelector('[data-delivery-fields]');
+    if (!fields) return;
+    fields.hidden = !input.checked;
+    fields.querySelectorAll('input').forEach(field => { field.disabled = !input.checked; });
+  }
+
+  const login = document.getElementById('login-dialog');
+  const loginForm = document.getElementById('login-form');
+  const resetForm = document.getElementById('password-reset-form');
+  const roles = login?.querySelector('.login-options');
+  const openers = new WeakMap();
+  const previews = new WeakMap();
+
+  function showLogin() {
+    if (!login) return;
+    if (loginForm) loginForm.hidden = false;
+    if (resetForm) resetForm.hidden = true;
+    if (roles) roles.hidden = false;
+    login.querySelector('h2').textContent = 'Log in';
+  }
+  function selectRole(role) {
+    if (!login) return;
+    login.querySelectorAll('[data-login-role]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.loginRole === role)));
+    login.querySelectorAll('input[name="role"]').forEach(i => { i.value = role; });
+    const access = login.querySelector('.login-access');
+    if (access) access.textContent = role === 'buyer' ? 'Buyer access' : 'Supplier access';
+    const purpose = login.querySelector('.login-purpose');
+    if (purpose) purpose.textContent = role === 'buyer' ? 'Sign in to browse fabrics and place orders.' : 'Sign in to manage your fabrics and orders.';
+  }
+  function open(dialog, trigger) {
+    if (!dialog || dialog.open || dialog.hidden || (pageRole === 'supplier' && dialog.hasAttribute('data-buyer-only'))) return;
+    document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    if (dialog === login) {
+      showLogin();
+      const supplierPage = document.body.dataset.role === 'supplier' || location.pathname.startsWith('/supplier');
+      selectRole(trigger.dataset.loginRoleDefault || (supplierPage ? 'supplier' : 'buyer'));
+    }
+    openers.set(dialog, trigger); dialog.showModal(); document.body.classList.add('scroll-lock');
+  }
+  document.addEventListener('click', event => {
+    const logout = event.target.closest('[data-sign-out]'); if (logout) { event.preventDefault(); signOut(logout); return; }
+    const notice=event.target.closest('[data-frontend-notice]'); if(notice){let status=notice.nextElementSibling;if(!status||!status.hasAttribute('data-control-status')){status=document.createElement('p');status.className='hint';status.setAttribute('role','status');status.setAttribute('data-control-status','');notice.after(status);}status.textContent=notice.dataset.frontendNotice;return;}
+    const trigger = event.target.closest('[data-open-dialog]');
+    if (trigger) { event.preventDefault(); open(document.getElementById(trigger.dataset.openDialog), trigger); return; }
+    const closer = event.target.closest('[data-close-dialog]');
+    if (closer) { closer.closest('dialog')?.close(); return; }
+    const roleButton = event.target.closest('[data-login-role]');
+    if (roleButton) selectRole(roleButton.dataset.loginRole);
+    if (event.target.closest('[data-password-reset]')) {
+      loginForm.hidden = true; resetForm.hidden = false; roles.hidden = true;
+      login.querySelector('h2').textContent = 'Forgot password';
+      resetForm.querySelector('input[type="email"]').focus();
+    }
+    if (event.target.closest('[data-back-to-login]')) showLogin();
+  });
+  document.addEventListener('keydown', event => {
+    if (!['Enter', ' '].includes(event.key) || event.target.matches('button,input,select,textarea,a,summary')) return;
+    const trigger = event.target.closest('[data-open-dialog]');
+    if (trigger) { event.preventDefault(); open(document.getElementById(trigger.dataset.openDialog), trigger); }
+  });
+  document.addEventListener('submit', event => {
+    if (!event.target.matches('form[data-frontend-form]') || event.target.hasAttribute('data-buyer-action') || event.target.hasAttribute('data-supplier-action')) return;
+    event.preventDefault();
+    let status=event.target.querySelector('[data-form-preview-status]');
+    if(!status){status=document.createElement('p');status.className='hint span-2';status.setAttribute('role','status');status.setAttribute('data-form-preview-status','');(event.target.querySelector('[data-form-status]') || event.target).append(status);}
+    status.textContent='Frontend form only — no information was sent.';
+  });
+  document.querySelectorAll('[data-table-search]').forEach(input => input.addEventListener('input', () => {
+    const table = document.getElementById(input.dataset.tableSearch);
+    const query = input.value.trim().toLocaleLowerCase(); let matches = 0;
+    table.querySelectorAll('[data-table-row]').forEach(row => { row.hidden = !row.textContent.toLocaleLowerCase().includes(query); if (!row.hidden) matches++; });
+    const empty = table.querySelector('[data-table-empty]'); if (empty) empty.hidden = matches > 0 || !query;
+  }));
+  document.addEventListener('change', event => {
+    const input = event.target;
+    if (input.matches('[data-delivery-toggle]')) syncDelivery(input);
+    if (!input.matches('[data-image-input]')) return;
+    const image = document.getElementById(input.dataset.previewId), file = input.files[0];
+    if (!image) return;
+    const old = previews.get(input);
+    if (old) URL.revokeObjectURL(old);
+    image.hidden = !file;
+    if (!file) { image.removeAttribute('src'); return; }
+    const url = URL.createObjectURL(file);
+    previews.set(input, url);
+    image.src = url;
+  });
+  document.addEventListener('stoffwende:listings-updated', bindContent);
+  document.addEventListener('stoffwende:content-updated', bindContent);
+  window.StoffwendeUI = Object.freeze({
+    openDialog(id, trigger) { open(document.getElementById(id), trigger || document.activeElement); },
+    configure(options = {}) {
+      if (Object.hasOwn(options, 'signOut')) {
+        if (options.signOut !== null && typeof options.signOut !== 'function') throw new TypeError('signOut must be a function or null.');
+        sessionActions.signOut = options.signOut;
+      }
+    }
+  });
+  bindContent();
+})();

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#304f45">
+<title>Find fabric — Stoffwende</title>
+<link rel="icon" href="../static/images/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../static/css/output.css">
+<script src="../static/js/pricing.js" defer></script>
+<script src="../static/js/ui.js" defer></script>
+<script src="../static/js/listings.js" defer></script><script src="../static/js/marketplace.js" defer></script>
+<script src="../static/js/page-data.js" defer></script><script src="../static/js/load-catalogue.js" defer></script></head><body class="catalogue-page" data-role="guest" data-role-preview="" data-page="fabrics">
+<!-- Frontend layout preview: ?view=buyer or ?view=supplier. A future backend must supply the authenticated account role and enforce permissions. --><div class="announcement-bar h-[31px] bg-green text-[#f7f2e9] flex items-center justify-center gap-[9px] text-[9px] tracking-[1.1px] phone:text-[7px] phone:h-[28px]">LEFTOVER FABRIC. FRESH POSSIBILITIES.</div>
+<header class="site-header phone:h-auto phone:min-h-[75px] phone:flex-wrap phone:py-[12px]">
+    <a href="index.html" class="brand" aria-label="Stoffwende home" data-visible-roles="guest"><span class="brand-mark" aria-hidden="true">s<span>w</span></span>stoffwende<span class="brand-dot">.</span></a>
+    <nav class="header-actions flex-wrap" aria-label="Account navigation" data-visible-roles="guest">
+      <button class="login-button" id="login-button" type="button" data-open-dialog="login-dialog" aria-haspopup="dialog">Log in</button>
+      <a class="login-button" href="index.html">Home</a>
+      <a class="bag-button" href="buyer_bag.html" aria-label="Open bag"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M5 7h14l1 14H4L5 7Z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg><span class="bag-label">Bag</span><span class="count">0</span></a>
+    </nav>
+  <a href="buyer_marketplace.html?view=buyer" class="brand" aria-label="Stoffwende marketplace" data-visible-roles="buyer"><span class="brand-mark" aria-hidden="true">s<span>w</span></span>stoffwende<span class="brand-dot">.</span></a>
+    <nav class="header-actions flex-wrap" aria-label="Account navigation" data-visible-roles="buyer">
+      <a class="login-button" href="buyer_orders.html">My orders</a>
+      <a class="login-button" href="buyer_account.html">My account</a>
+      <a class="login-button" href="buyer_marketplace.html?view=buyer" aria-current="page">Home</a>
+      <a class="bag-button" href="buyer_bag.html" aria-label="Open bag"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M5 7h14l1 14H4L5 7Z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg><span class="bag-label">Bag</span><span class="count">0</span></a>
+    <button class="login-button" type="button" data-sign-out>Sign out</button></nav>
+  <a href="supplier-marketplace.html" class="brand" aria-label="Stoffwende marketplace" data-visible-roles="supplier"><span class="brand-mark" aria-hidden="true">s<span>w</span></span>stoffwende<span class="brand-dot">.</span></a>
+    <nav class="header-actions flex-wrap" aria-label="Account navigation" data-visible-roles="supplier">
+      <a class="login-button" href="supplier-marketplace.html">Marketplace</a>
+      <a class="login-button" href="supplier-workspace.html">Business profile</a>
+      <a class="login-button" href="supplier-orders.html">Orders</a>
+      <a class="login-button" href="supplier-account.html">My account</a>
+      <button class="login-button" type="button" data-sign-out>Sign out</button></nav>
+  </header>
+
+<main><section class="browse-section" id="browse" data-marketplace aria-labelledby="browse-title"><div class="section-heading"><div><p class="eyebrow"><span data-visible-roles="guest buyer">THE FABRIC EDIT</span><span data-visible-roles="supplier">SUPPLIER VIEW</span></p><h1 id="browse-title"><span data-visible-roles="guest buyer">Find a little potential.</span><span data-visible-roles="supplier">Marketplace listings</span></h1></div></div>
+<div class="search-row"><label class="search-box"><svg aria-hidden="true" viewbox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 5 5"></path></svg><input id="search" type="search" placeholder="Try ‘denim’, ‘wool’ or a city…" aria-label="Search fabrics, sellers or cities"></label><label class="sort-label" data-buyer-only="">Sort by<select id="sort"><option value="featured">Featured</option><option value="price">Price: low to high</option><option value="total" data-planning-only hidden disabled data-buyer-only="">Purchase total: low to high</option><option value="minimum">Smallest minimum order</option><option value="stock">Most available</option></select></label></div>
+<div class="market-layout"><aside class="filters" aria-label="Fabric filters" data-buyer-only=""><div class="filter-top"><h3>Refine your find</h3><button class="text-button" type="button" data-reset-filters>Reset</button></div>
+<fieldset><legend>Fabric type</legend><label class="check"><input type="checkbox" name="fabric_type" value="Denim"><span>Denim</span></label><label class="check"><input type="checkbox" name="fabric_type" value="Coat fabric"><span>Coat fabric</span></label><label class="check"><input type="checkbox" name="fabric_type" value="Cotton"><span>Cotton</span></label><label class="check"><input type="checkbox" name="fabric_type" value="Linen"><span>Linen</span></label><label class="check"><input type="checkbox" name="fabric_type" value="Lining"><span>Lining</span></label><label class="check"><input type="checkbox" name="fabric_type" value="Upholstery"><span>Upholstery</span></label></fieldset>
+<fieldset><legend>Price per metre</legend><div class="range-label"><span>Up to</span><strong id="price-label"></strong></div><input id="max-price" type="range" min="0" max="10" value="10" step="0.5" aria-label="Maximum price per metre"><div class="range-ends"><span>€0</span><span>€10</span></div></fieldset>
+<fieldset><legend>Minimum order</legend><label class="check"><input id="small-min" type="checkbox"><span>5 metres or less</span></label></fieldset>
+<fieldset><legend>How to get it</legend><label class="check"><input type="radio" name="fulfilment_filter" value="any" checked><span>Any option</span></label><label class="check"><input type="radio" name="fulfilment_filter" value="pickup"><span>Factory pickup</span></label><label class="check"><input type="radio" name="fulfilment_filter" value="delivery"><span>Seller-arranged delivery</span></label></fieldset>
+<fieldset><legend>Seller location</legend><label class="check"><input type="checkbox" id="all-regions" checked><span>All of Germany</span></label><label class="check"><input type="checkbox" name="region" value="Baden-Württemberg"><span>Baden-Württemberg</span></label><label class="check"><input type="checkbox" name="region" value="Bavaria"><span>Bavaria</span></label><label class="check"><input type="checkbox" name="region" value="Berlin"><span>Berlin</span></label><label class="check"><input type="checkbox" name="region" value="Brandenburg"><span>Brandenburg</span></label><label class="check"><input type="checkbox" name="region" value="Bremen"><span>Bremen</span></label><label class="check"><input type="checkbox" name="region" value="Hamburg"><span>Hamburg</span></label><label class="check"><input type="checkbox" name="region" value="Hesse"><span>Hesse</span></label><label class="check"><input type="checkbox" name="region" value="Lower Saxony"><span>Lower Saxony</span></label><label class="check"><input type="checkbox" name="region" value="Mecklenburg-Western Pomerania"><span>Mecklenburg-Western Pomerania</span></label><label class="check"><input type="checkbox" name="region" value="North Rhine-Westphalia"><span>North Rhine-Westphalia</span></label><label class="check"><input type="checkbox" name="region" value="Rhineland-Palatinate"><span>Rhineland-Palatinate</span></label><label class="check"><input type="checkbox" name="region" value="Saarland"><span>Saarland</span></label><label class="check"><input type="checkbox" name="region" value="Saxony"><span>Saxony</span></label><label class="check"><input type="checkbox" name="region" value="Saxony-Anhalt"><span>Saxony-Anhalt</span></label><label class="check"><input type="checkbox" name="region" value="Schleswig-Holstein"><span>Schleswig-Holstein</span></label><label class="check"><input type="checkbox" name="region" value="Thuringia"><span>Thuringia</span></label></fieldset></aside>
+<div class="results-area"><div class="results-toolbar"><p id="results-count" aria-live="polite">0 fabrics with a future</p><div class="planner-controls" data-buyer-only=""><button type="button" class="calculator-toggle" id="calculator-toggle" aria-expanded="false" aria-controls="purchase-planner">Plan my purchase <span aria-hidden="true">⌄</span></button><button class="planner-help" type="button" data-open-dialog="planner-help-dialog" aria-label="How to use Plan my purchase">ⓘ</button></div></div>
+<div class="purchase-planner" id="purchase-planner" hidden data-buyer-only=""><div><strong>Compare a realistic purchase</strong><p>See the nearest valid quantity at or above your target, including delivery minima.</p></div><label>I need<input id="target-quantity" type="number" min="0.5" step="0.5" value="5"><span>m</span></label><label class="planner-method">Get it by<select id="plan-method"><option value="pickup">Factory pickup</option><option value="delivery">Seller delivery</option></select></label></div>
+<div class="product-grid" id="products" data-listing-grid="marketplace"></div><div class="no-results" data-listings-empty><h3>No fabrics listed yet.</h3><p>Published fabrics will appear here.</p></div><div class="no-results" id="no-results" hidden=""><h3>No matching fabrics.</h3><p>Try a different search or filter.</p><button class="secondary" type="button" data-reset-filters>Reset search and filters</button></div><p class="results-footnote">Prices include VAT. Delivery is arranged by each supplier.<span data-buyer-only> Purchase estimates are confirmed at checkout.</span></p></div></div></section>
+</main>
+<div class="compare-tray" id="compare-tray" hidden data-buyer-only=""><div><strong id="compare-count"></strong><span>Select up to three fabrics.</span></div><button class="text-button" type="button" id="clear-compare">Clear</button><button class="primary" type="button" id="compare-open" data-open-dialog="compare-dialog" disabled>Compare fabrics</button></div>
+<footer><a href="index.html" class="brand" data-visible-roles="guest">stoffwende<span class="brand-dot">.</span></a><a href="buyer_marketplace.html?view=buyer" class="brand" data-visible-roles="buyer">stoffwende<span class="brand-dot">.</span></a><a href="supplier-marketplace.html" class="brand" data-visible-roles="supplier">stoffwende<span class="brand-dot">.</span></a><p>Good fabric deserves another beginning.</p><span>Germany · Stoffwende</span></footer>
+
+
+
+
+
+<dialog id="login-dialog" aria-labelledby="login-title">
+  <div class="dialog-header">
+    <h2 id="login-title">Log in</h2>
+    <button class="close-button" type="button" data-close-dialog aria-label="Close login">×</button>
+  </div>
+  <div class="dialog-body">
+    <div class="login-options">
+      <div class="login-roles" role="group" aria-label="Account type">
+        <button class="secondary" type="button" data-login-role="supplier" aria-pressed="true">Supplier</button>
+        <button class="secondary" type="button" data-login-role="buyer" aria-pressed="false">Buyer</button>
+      </div>
+    </div>
+    <form class="seller-form login-form" id="login-form" data-frontend-form="" method="post">
+      <input type="hidden" value="supplier" name="role">
+      <div class="login-welcome">
+        <p class="eyebrow login-access">Supplier access</p>
+        <h3>Welcome back.</h3>
+        <p class="login-purpose">Sign in to manage your fabrics and orders.</p>
+      </div>
+      <label>Email<input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
+      <button class="text-button login-forgot" type="button" data-password-reset>Forgot password?</button>
+      <button class="primary" type="submit">Log in <span aria-hidden="true">↗</span></button>
+    </form>
+    <form class="seller-form login-form password-reset-form" id="password-reset-form" hidden data-frontend-form="" method="post">
+      <input type="hidden" value="supplier" name="role">
+      <p class="reset-intro">Enter your email to request a password reset link.</p>
+      <label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+      <button class="primary" type="submit">Request password reset</button>
+      <button class="text-button reset-back" type="button" data-back-to-login>Back to log in</button>
+    </form>
+  </div>
+</dialog>
+
+<dialog id="buyer-signup-dialog" class="buyer-signup-dialog" aria-labelledby="buyer-signup-title">
+  <div class="dialog-header">
+    <div><p class="eyebrow">BUYER ACCOUNT</p><h2 id="buyer-signup-title">Create buyer account</h2></div>
+    <button class="close-button" type="button" data-close-dialog aria-label="Close buyer signup">×</button>
+  </div>
+  <div class="dialog-body">
+    <p class="checkout-note">Create your account and keep track of your orders as you explore Stoffwende.</p>
+    <form class="seller-form checkout-fields" id="buyer-signup-form" data-frontend-form="" method="post">
+      <label class="span-2">Email<input name="email" type="email" required autocomplete="email" maxlength="254" placeholder="you@example.com"></label>
+      <label class="span-2">Password<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
+      <label class="span-2">Confirm password<input name="confirmation" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Enter your password again"></label>
+      <button class="primary full-width span-2" type="submit">Create account</button>
+    </form>
+  </div>
+</dialog>
+
+<dialog id="supplier-signup-dialog" aria-labelledby="supplier-signup-title">
+  <div class="dialog-header">
+    <div><p class="eyebrow">FOR TEXTILE SUPPLIERS</p><h2 id="supplier-signup-title">Create your supplier account</h2></div>
+    <button class="close-button" type="button" data-close-dialog aria-label="Close supplier signup">×</button>
+  </div>
+  <div class="dialog-body">
+    <form class="supplier-signup-form seller-form" id="supplier-signup-form" data-frontend-form="" method="post">
+      <label>Business name<input name="company" required maxlength="80" autocomplete="organization"></label>
+      <label>Business location<input name="city" required maxlength="80" autocomplete="address-level2"></label>
+      <label>Sign-in email<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+      <label>Password<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
+      <fieldset class="supplier-contact-fields span-2">
+        <legend>Business contact details <span>Optional</span></legend>
+        <p class="span-2">Shown on your business profile for buyers.</p>
+        <label class="span-2">Business website<input name="website" type="url" maxlength="500" placeholder="https://your-business.com"></label>
+        <label>Business inquiry email<input name="inquiry_email" type="email" maxlength="254" placeholder="info@your-business.com"></label>
+        <label>Business phone number<input name="phone" type="tel" maxlength="40" autocomplete="tel" placeholder="+49 …"></label>
+      </fieldset>
+      <label class="span-2">About your business<textarea name="bio" rows="3" maxlength="500"></textarea></label>
+      <button class="primary span-2" type="submit">Create supplier account <span aria-hidden="true">↗</span></button>
+    </form>
+  </div>
+</dialog>
+
+<dialog id="how-dialog" class="info-dialog" aria-labelledby="how-title">
+  <div class="dialog-header">
+    <div><p class="eyebrow">FROM LEFTOVER TO LOVED</p><h2 id="how-title">A small order. A fresh start.</h2></div>
+    <button class="close-button" type="button" data-close-dialog aria-label="Close how it works">×</button>
+  </div>
+  <div class="dialog-body">
+    <div class="steps">
+      <div class="step"><span>01</span><div><h3>Find your fabric.</h3><p>Browse surplus by type, price and location. Each supplier sets the minimum order and available quantity.</p></div></div>
+      <div class="step"><span>02</span><div><h3>See the full picture.</h3><p>Plan your purchase and compare the quantity, fabric cost and delivery total.</p></div></div>
+      <div class="step"><span>03</span><div><h3>Choose how it reaches you.</h3><p>Collect at the factory or choose delivery arranged by the supplier.</p></div></div>
+    </div>
+    <a class="primary full-width" href="buyer_marketplace.html?view=guest" data-role-link="">Explore the fabrics <span aria-hidden="true">↗</span></a>
+  </div>
+</dialog>
+
+<dialog class="info-dialog" id="planner-help-dialog" aria-labelledby="planner-help-title" data-buyer-only=""><div class="dialog-header"><h2 id="planner-help-title">Plan my purchase</h2><button class="close-button" type="button" data-close-dialog aria-label="Close help">×</button></div><div class="dialog-body"><p>Enter the metres you need and choose pickup or delivery. Each card estimates the nearest valid quantity that meets the supplier’s order increments and delivery minimum.</p><p>Tick Compare on up to three fabrics to see quantities, fabric prices and delivery costs side by side.</p></div></dialog>
+<dialog class="compare-dialog" id="compare-dialog" aria-labelledby="compare-title" data-buyer-only=""><div class="dialog-header"><h2 id="compare-title">Make a fair comparison.</h2><button class="close-button" type="button" data-close-dialog aria-label="Close comparison">×</button></div><div class="dialog-body"><div class="overflow-x-auto"><table class="comparison-table" id="comparison-table"><thead><tr><th>Fabric</th><th>Quantity</th><th>Fabric cost</th><th>Delivery</th><th>Total</th></tr></thead><tbody></tbody></table></div><p class="hint">These are separate purchase estimates. Pickup travel costs are not included.</p></div></dialog>
+<div data-listing-dialogs></div><script type="application/json" id="fabric-listings-data">[]</script><script type="application/json" id="page-data">{}</script></body></html>

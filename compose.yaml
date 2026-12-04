@@ -14,5 +14,15 @@ services:
       interval: 5s
       timeout: 4s
       retries: 12
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+
+    volumes:
+      - ./frontend/templates:/frontend/templates
+      - ./frontend/static:/frontend/static
+
 volumes:
   catalogue-data:

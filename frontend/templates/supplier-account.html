@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#304f45">
+<title>My account — Stoffwende</title>
+<link rel="icon" href="../static/images/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../static/css/output.css">
+<script src="../static/js/pricing.js" defer></script>
+<script src="../static/js/ui.js" defer></script>
+<script src="../static/js/marketplace.js" defer></script>
+<script src="../static/js/supplier.js" defer></script>
+<script src="../static/js/page-data.js" defer></script></head><body class="account-page" data-role="supplier" data-auth-required="supplier" data-page="supplier-account">
+<div class="announcement-bar h-[31px] bg-green text-[#f7f2e9] flex items-center justify-center gap-[9px] text-[9px] tracking-[1.1px] phone:text-[7px] phone:h-[28px]">LEFTOVER FABRIC. FRESH POSSIBILITIES.</div>
+<header class="site-header phone:h-auto phone:min-h-[75px] phone:flex-wrap phone:py-[12px]">
+    <a href="supplier-marketplace.html" data-supplier-marketplace-link class="brand" aria-label="Stoffwende marketplace"><span class="brand-mark" aria-hidden="true">s<span>w</span></span>stoffwende<span class="brand-dot">.</span></a>
+    <nav class="header-actions flex-wrap" aria-label="Account navigation">
+      <a class="login-button" href="supplier-marketplace.html" data-supplier-marketplace-link>Marketplace</a>
+      <a class="login-button" href="supplier-workspace.html">Business profile</a>
+      <a class="login-button" href="supplier-orders.html">Orders</a>
+      <a class="login-button" href="supplier-account.html" aria-current="page">My account</a>
+      <button class="login-button" type="button" data-sign-out>Sign out</button></nav>
+  </header>
+
+<main class="account-main" aria-labelledby="account-title"><div class="account-heading"><p class="eyebrow">SUPPLIER ACCOUNT</p><h1 id="account-title">My account</h1><p data-account-summary=""></p></div>
+
+<div class="account-settings">
+<details class="account-panel account-accordion" name="settings"><summary><span>Business information</span><span class="accordion-mark" aria-hidden="true"></span></summary><div class="account-panel-body"><form class="seller-form checkout-fields settings-editor" method="post" data-business-form="" data-supplier-action="business" data-settings-editor="business"><div class="billing-toolbar span-2"><p class="hint" data-settings-mode>View only</p><button class="secondary billing-edit" type="button" data-settings-edit aria-label="Edit business information"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="m16 3 5 5-12 12-6 1 1-6Z"></path><path d="m14 5 5 5"></path></svg><span>Edit</span></button></div><label>Business name<input name="company" value="" maxlength="80" required readonly></label><label>Location<input name="city" value="" maxlength="80" required readonly></label><label class="span-2">About the business<textarea name="bio" rows="4" maxlength="500" readonly></textarea></label><label class="span-2">Website<input name="website" type="url" value="" maxlength="500" readonly></label><label>Business inquiry email<input name="inquiry_email" type="email" value="" maxlength="254" readonly></label><label>Phone<input name="phone" type="tel" value="" maxlength="40" readonly></label><div class="checkout-actions span-2" data-settings-actions hidden><button class="primary" type="submit">Save business information</button><button class="secondary" type="button" data-settings-cancel>Cancel</button></div><p class="hint span-2" data-settings-status role="status" aria-live="polite"></p></form></div></details>
+<details class="account-panel account-accordion" name="settings"><summary><span>Profile picture</span><span class="accordion-mark" aria-hidden="true"></span></summary><div class="account-panel-body"><form class="seller-form settings-editor" method="post" data-picture-form="" data-supplier-action="picture" data-settings-editor="picture"><div class="billing-toolbar span-2"><p class="hint" data-settings-mode>View only</p><button class="secondary billing-edit" type="button" data-settings-edit aria-label="Edit profile picture"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="m16 3 5 5-12 12-6 1 1-6Z"></path><path d="m14 5 5 5"></path></svg><span>Edit</span></button></div><span class="profile-avatar" aria-hidden="true" data-business-avatar="">—</span><label data-picture-editing="" hidden="">Choose a picture<input type="file" name="picture" accept="image/png,image/jpeg,image/webp" data-image-input data-preview-id="profile-picture-preview" disabled required=""></label><img id="profile-picture-preview" class="profile-avatar" alt="Selected profile picture" hidden><div class="checkout-actions span-2" data-settings-actions hidden><button class="primary" type="submit">Save profile picture</button><button class="secondary" type="button" data-settings-cancel>Cancel</button></div><p class="hint span-2" data-settings-status role="status" aria-live="polite"></p></form></div></details>
+<details class="account-panel account-accordion" name="settings"><summary><span>Change password</span><span class="accordion-mark" aria-hidden="true"></span></summary><div class="account-panel-body"><form class="seller-form checkout-fields" data-frontend-form="" method="post"><label class="span-2">Current password<input name="current_password" type="password" autocomplete="current-password" maxlength="128" required></label><label class="span-2">New password<input name="new_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><label class="span-2">Confirm new password<input name="confirmation" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><button class="primary span-2" type="submit">Save new password</button></form></div></details>
+<details class="account-panel account-accordion account-danger" name="settings"><summary><span>Delete account</span><span class="accordion-mark" aria-hidden="true"></span></summary><div class="account-panel-body"><p>Review the confirmation before deleting your account.</p><button class="secondary" type="button" data-open-dialog="account-delete-dialog">Delete account</button></div></details>
+</div></main>
+<footer><a href="supplier-marketplace.html" data-supplier-marketplace-link class="brand">stoffwende<span class="brand-dot">.</span></a><p>Good fabric deserves another beginning.</p><span>Germany · Stoffwende</span></footer>
+
+
+
+
+
+<dialog id="account-delete-dialog" class="info-dialog" aria-labelledby="delete-title"><div class="dialog-header"><h2 id="delete-title">Delete your account?</h2><button class="close-button" type="button" data-close-dialog aria-label="Close confirmation">×</button></div><div class="dialog-body"><p>Deleting your account removes your access. Order records may be retained where required.</p><form class="seller-form checkout-fields" data-frontend-form="" method="post"><label class="span-2">Current password<input name="password" type="password" autocomplete="current-password" required></label><label class="span-2"><input type="checkbox" name="confirmed" value="yes" required>I want to delete my account.</label><div class="checkout-actions span-2"><button class="secondary" type="button" data-close-dialog>Keep account</button><button class="primary account-delete-submit" type="submit">Delete my account</button></div></form></div></dialog>
+<script type="application/json" id="page-data">{}</script></body></html>

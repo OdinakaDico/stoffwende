@@ -1,0 +1,14 @@
+/* One light palette for the marketplace and account workspaces. */
+:root {
+  color-scheme: only light;
+  --paper: #f8f6f0;
+  --white: #fffefa;
+  --ink: #253c34;
+  --muted: #6f746c;
+  --line: #dce0d5;
+  --green: #304f45;
+  --sage: #e8ecdf;
+  --accent: #c66c43;
+  --serif: Georgia, 'Times New Roman', serif;
+  --sans: Inter, 'Segoe UI', Arial, sans-serif;
+}
