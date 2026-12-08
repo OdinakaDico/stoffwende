@@ -17,3 +17,14 @@ CREATE TABLE IF NOT EXISTS fabrics (
     pickup BOOLEAN NOT NULL CHECK(pickup IN (0,1)),
     delivery_from_metres REAL CHECK(delivery_from_metres > 0)
 );
+CREATE TABLE IF NOT EXISTS supplier_accounts (
+    supplier_id INTEGER PRIMARY KEY REFERENCES suppliers(id),
+    email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    password_hash TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS supplier_sessions (
+    token_hash TEXT PRIMARY KEY NOT NULL,
+    supplier_id INTEGER NOT NULL REFERENCES supplier_accounts(supplier_id)
+        ON DELETE CASCADE,
+    expires_at INTEGER NOT NULL
+);

@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager, closing
 from typing import Literal
 
+from .accounts import router as accounts_router
+
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 
@@ -17,6 +19,7 @@ async def lifespan(app):
 
 
 app = FastAPI(title="StoffWende catalogue", version="0.1.0", lifespan=lifespan)
+app.include_router(accounts_router)
 
 
 class Fabric(BaseModel):
