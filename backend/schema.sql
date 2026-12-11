@@ -28,3 +28,16 @@ CREATE TABLE IF NOT EXISTS supplier_sessions (
         ON DELETE CASCADE,
     expires_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS buyer_bags (
+    id INTEGER PRIMARY KEY,
+    token_hash TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS buyer_bag_items (
+    id INTEGER PRIMARY KEY,
+    bag_id INTEGER NOT NULL REFERENCES buyer_bags(id) ON DELETE CASCADE,
+    fabric_id INTEGER NOT NULL REFERENCES fabrics(id),
+    quantity_metres REAL NOT NULL CHECK(quantity_metres > 0),
+    fulfilment TEXT NOT NULL CHECK(fulfilment IN ('pickup', 'delivery')),
+    UNIQUE (bag_id, fabric_id, fulfilment)
+);
