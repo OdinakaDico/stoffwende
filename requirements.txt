@@ -1,2 +1,4 @@
 fastapi==0.141.1
 uvicorn==0.52.1
+argon2-cffi==25.1.0
+email-validator>=2.2,<3
