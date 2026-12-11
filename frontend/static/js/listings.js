@@ -35,12 +35,12 @@
       <div class="dialog-body detail-grid"><div class="detail-left"><div class="detail-swatch swatch" data-detail-image></div><dl class="detail-specs"><div><dt>Composition</dt><dd data-text="composition"></dd></div><div><dt>Available</dt><dd data-text="stock"></dd></div><div><dt>Width</dt><dd data-text="width"></dd></div></dl></div>
         <div class="detail-copy"><span class="price"><span data-text="price"></span><span class="per-metre"> / metre, incl. VAT</span></span><p data-text="description"></p><div class="seller-box"><a data-supplier-link><strong data-text="supplierName"></strong></a><span data-text="location"></span></div>
           <div class="quote-box" data-listing-terms><p class="quantity-label">Listing terms</p><p data-text="terms"></p><p data-text="fulfilment"></p></div>
-          <form data-purchase-form data-buyer-only data-frontend-form method="post">
+          <form data-purchase-form data-buyer-only method="post">
             <input type="hidden" name="fabric_id"><label class="quantity-label">How much do you need?</label>
             <div class="quantity-input"><button type="button" data-quantity-adjust="-1" aria-label="Decrease quantity">−</button><input name="quantity" type="number" required aria-label="Quantity in metres"><span>metres</span><button type="button" data-quantity-adjust="1" aria-label="Increase quantity">+</button></div>
             <p class="hint" data-text="terms"></p><p class="quantity-label">How would you like to get it?</p><div class="method-options" data-method-options></div>
             <div class="quote-box" data-quote-box aria-live="polite"><div class="quote-line"><span>Fabric subtotal</span><span data-quote-subtotal></span></div><div class="quote-line"><span>Pickup / delivery</span><span data-quote-shipping></span></div><div class="quote-line total"><span>Total incl. VAT</span><strong data-quote-total></strong></div></div>
-            <p class="error" data-quote-error hidden role="alert"></p><button class="primary full-width" type="submit">Add to bag</button>
+            <p class="error" data-quote-error hidden role="alert"></p><button class="primary full-width" type="submit">Add to bag</button><p class="hint" data-bag-status role="status"></p>
           </form>
           <button class="primary workspace-detail-action" type="button" data-edit-listing hidden>Edit fabric</button>
           <form data-listing-status-form data-frontend-form method="post" hidden><input type="hidden" name="fabric_id"><input type="hidden" name="status"><button class="secondary workspace-detail-action" type="submit"></button></form>
@@ -146,6 +146,43 @@
     } else {
       dialog.querySelector('[data-listing-terms]').remove();attributes(form,value);
       form.elements.fabric_id.value=value.id;
+            form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (form.dataset.saving === 'true') return;
+
+        const fields = new FormData(form);
+        const status = form.querySelector('[data-bag-status]');
+        form.dataset.saving = 'true';
+        status.textContent = 'Saving to your bag…';
+
+        try {
+          const response = await fetch('/api/bag/items', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              fabric_id: Number(fields.get('fabric_id')),
+              quantity_metres: Number(fields.get('quantity')),
+              fulfilment: fields.get('fulfilment'),
+            }),
+          });
+
+          if (!response.ok) {
+            const error = await response.json();
+            status.textContent = typeof error.detail === 'string'
+              ? error.detail
+              : 'Please check the quantity and fulfilment option.';
+            return;
+          }
+
+          const saved = await response.json();
+          status.textContent =
+            `Saved to your bag: ${saved.quantity_metres} m of ${saved.name}.`;
+        } catch {
+          status.textContent = 'Could not confirm the save. Please try again.';
+        } finally {
+          delete form.dataset.saving;
+        }
+      });
       const quantity=form.elements.quantity;quantity.min=String(value.minimum);quantity.max=String(value.stock);quantity.step=String(value.step);
       quantity.value=String(P.suggestedQuantity({min:value.minimum,step:value.step,deliveryMinimum:value.deliveryMinimum},value.minimum,value.pickup?'pickup':'delivery'));
       const methods=form.querySelector('[data-method-options]');
