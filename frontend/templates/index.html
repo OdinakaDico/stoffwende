@@ -134,14 +134,15 @@
       <label>Business location<input name="city" required maxlength="80" autocomplete="address-level2"></label>
       <label>Sign-in email<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
       <label>Password<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
-      <fieldset class="supplier-contact-fields span-2">
+      <fieldset class="supplier-contact-fields span-2" hidden disabled>
         <legend>Business contact details <span>Optional</span></legend>
         <p class="span-2">Shown on your business profile for buyers.</p>
         <label class="span-2">Business website<input name="website" type="url" maxlength="500" placeholder="https://your-business.com"></label>
         <label>Business inquiry email<input name="inquiry_email" type="email" maxlength="254" placeholder="info@your-business.com"></label>
         <label>Business phone number<input name="phone" type="tel" maxlength="40" autocomplete="tel" placeholder="+49 …"></label>
       </fieldset>
-      <label class="span-2">About your business<textarea name="bio" rows="3" maxlength="500"></textarea></label>
+      <label class="span-2" hidden>About your business<textarea name="bio" rows="3" maxlength="500"></textarea></label>
+      <p id="supplier-signup-status" class="hint span-2" role="status"></p>
       <button class="primary span-2" type="submit">Create supplier account <span aria-hidden="true">↗</span></button>
     </form>
   </div>

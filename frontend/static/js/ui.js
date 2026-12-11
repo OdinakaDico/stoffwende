@@ -10,6 +10,18 @@
   document.body.dataset.role = pageRole;
   const boundDialogs = new WeakSet();
   const sessionActions = {};
+  if (pageRole === 'supplier') {
+  sessionActions.signOut = async () => {
+    const response = await fetch('/api/suppliers/logout', {
+      method: 'POST',
+      credentials: 'same-origin',
+    });
+
+    if (response.status !== 204) {
+      throw new Error('Sign out could not be confirmed. Please try again.');
+    }
+  };
+}
   let signingOut = false;
   async function signOut(button) {
     if (signingOut) return;
@@ -71,7 +83,102 @@
   }
 
   const login = document.getElementById('login-dialog');
+  const supplierSignupForm = document.getElementById('supplier-signup-form');
+
+supplierSignupForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+
+  const button = supplierSignupForm.querySelector('button[type="submit"]');
+  const status = document.getElementById('supplier-signup-status');
+  if (button.disabled) return;
+
+  const fields = new FormData(supplierSignupForm);
+  button.disabled = true;
+  status.textContent = 'Creating your account…';
+
+  try {
+    const response = await fetch('/api/suppliers/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        company: fields.get('company').trim(),
+        city: fields.get('city').trim(),
+        email: fields.get('email').trim(),
+        password: fields.get('password'),
+      }),
+    });
+
+    if (response.status === 201) {
+      supplierSignupForm.reset();
+      status.textContent =
+        'Account created. Close this window and choose Log in → Supplier.';
+    } else if (response.status === 409) {
+      status.textContent =
+        'This email is already registered. Use Log in → Supplier.';
+    } else if (response.status === 422) {
+      status.textContent =
+        'Check your business name, city, email and password, then try again.';
+    } else {
+      status.textContent = `Registration failed (${response.status}). Please try again.`;
+    }
+  } catch {
+    status.textContent =
+      'Could not confirm registration. Try signing in with the details you entered.';
+  } finally {
+    button.disabled = false;
+  }
+});
   const loginForm = document.getElementById('login-form');
+  loginForm?.addEventListener('submit', async (event) => {
+  const fields = new FormData(loginForm);
+  if (fields.get('role') !== 'supplier') return;
+
+  event.preventDefault();
+  event.stopPropagation();
+
+  const button = loginForm.querySelector('button[type="submit"]');
+  if (button.disabled) return;
+
+  let status = loginForm.querySelector('[data-form-preview-status]');
+  if (!status) {
+    status = document.createElement('p');
+    status.className = 'hint span-2';
+    status.dataset.formPreviewStatus = '';
+    status.setAttribute('role', 'status');
+    loginForm.append(status);
+  }
+
+  button.disabled = true;
+  status.textContent = 'Signing in…';
+
+  try {
+    const response = await fetch('/api/suppliers/login', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: fields.get('email').trim(),
+        password: fields.get('password'),
+      }),
+    });
+
+    if (response.status === 200) {
+      window.location.assign('supplier-workspace.html');
+      return;
+    }
+
+    if (response.status === 401) {
+      status.textContent = 'Incorrect email or password. Please try again.';
+    } else {
+      status.textContent = `Sign-in failed (${response.status}). Please try again.`;
+    }
+  } catch {
+    status.textContent = 'Could not reach StoffWende. Check your connection and try again.';
+  }
+
+  button.disabled = false;
+});
   const resetForm = document.getElementById('password-reset-form');
   const roles = login?.querySelector('.login-options');
   const openers = new WeakMap();

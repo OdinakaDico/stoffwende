@@ -1,13 +1,13 @@
 from contextlib import asynccontextmanager, closing
 from typing import Literal
 
-from .accounts import router as accounts_router
+from .accounts import get_current_supplier, router as accounts_router
 
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 
-from fastapi import FastAPI, HTTPException, Query
-from pydantic import BaseModel
+from fastapi import Depends, FastAPI, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .database import connect, initialize
 
@@ -112,3 +112,70 @@ def api_home():
     from fastapi.responses import RedirectResponse
 
     return RedirectResponse("/shop/")
+
+class FabricCreate(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        str_strip_whitespace=True,
+        allow_inf_nan=False,
+    )
+
+    name: str = Field(min_length=1, max_length=120)
+    fabric_type: str = Field(min_length=1, max_length=80)
+    colour: str = Field(min_length=1, max_length=80)
+    composition: str = Field(min_length=1, max_length=200)
+    price_cents_per_metre: int = Field(gt=0, le=2_147_483_647)
+    available_metres: float = Field(gt=0)
+    minimum_order_metres: float = Field(gt=0)
+    width_cm: float = Field(gt=0)
+    pickup: bool
+    delivery_from_metres: float | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def check_order_terms(self):
+        if self.minimum_order_metres > self.available_metres:
+            raise ValueError("The minimum order exceeds the available stock.")
+
+        if self.delivery_from_metres is None:
+            if not self.pickup:
+                raise ValueError("Offer pickup or enter a delivery minimum.")
+        elif not (
+            self.minimum_order_metres
+            <= self.delivery_from_metres
+            <= self.available_metres
+        ):
+            raise ValueError(
+                "The delivery minimum must be between the minimum order and available stock."
+            )
+        return self
+
+
+@app.post("/api/fabrics", response_model=Fabric, status_code=201)
+def publish_fabric(
+    details: FabricCreate,
+    supplier: dict = Depends(get_current_supplier),
+):
+    values = details.model_dump()
+    values["supplier_id"] = supplier["supplier_id"]
+
+    with closing(connect()) as db, db:
+        cursor = db.execute(
+            """
+            INSERT INTO fabrics (
+                supplier_id, name, fabric_type, colour, composition,
+                price_cents_per_metre, available_metres, minimum_order_metres,
+                width_cm, pickup, delivery_from_metres
+            ) VALUES (
+                :supplier_id, :name, :fabric_type, :colour, :composition,
+                :price_cents_per_metre, :available_metres, :minimum_order_metres,
+                :width_cm, :pickup, :delivery_from_metres
+            )
+            """,
+            values,
+        )
+        row = db.execute(
+            SELECT_FABRIC + " WHERE f.id = ?",
+            (cursor.lastrowid,),
+        ).fetchone()
+
+    return dict(row)
