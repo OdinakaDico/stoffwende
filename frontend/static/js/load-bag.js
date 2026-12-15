@@ -49,3 +49,35 @@ async function loadBag() {
 }
 
 loadBag();
+
+document.addEventListener("submit", async (event) => {
+  const form = event.target;
+  if (!form.matches("[data-cart-edit], [data-cart-remove]")) return;
+  event.preventDefault();
+  const line = form.closest("[data-cart-line]");
+  if (line.dataset.saving) return;
+  line.dataset.saving = "true";
+  const errorBox = line.querySelector("[data-line-error]");
+  const options = { method: "DELETE" };
+  if (form.matches("[data-cart-edit]")) {
+    options.method = "PUT";
+    options.headers = { "Content-Type": "application/json" };
+    options.body = JSON.stringify({
+      quantity_metres: Number(form.elements.quantity.value),
+      fulfilment: form.elements.fulfilment.value,
+    });
+  }
+  try {
+    const response = await fetch("/api/bag/items/" + encodeURIComponent(form.elements.line_id.value), options);
+    if (!response.ok) {
+      const result = await response.json();
+      throw new Error(typeof result.detail === "string" ? result.detail : "Please check your selection.");
+    }
+    await loadBag();
+  } catch (error) {
+    errorBox.textContent = error.message;
+    errorBox.hidden = false;
+  } finally {
+    delete line.dataset.saving;
+  }
+});

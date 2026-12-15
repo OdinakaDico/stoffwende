@@ -14,8 +14,39 @@ def connect():
 
 
 def initialize():
-    with closing(connect()) as db:
-        db.executescript((HERE / "schema.sql").read_text())
+    migrations = sorted((HERE / "migrations").glob("[0-9][0-9][0-9]_*.sql"))
+    if not migrations:
+        raise RuntimeError("Missing database migrations.")
+
+    with closing(connect()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS schema_migrations (
+                version INTEGER PRIMARY KEY,
+                filename TEXT NOT NULL,
+                applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        history = dict(db.execute("SELECT version, filename FROM schema_migrations"))
+        for version, path in enumerate(migrations, start=1):
+            if int(path.name[:3]) != version:
+                raise RuntimeError(f"Unexpected migration sequence at {path.name}")
+            if version in history:
+                if history.pop(version) != path.name:
+                    raise RuntimeError(f"Migration history differs at version {version}")
+                continue
+            statement = ""
+            for char in path.read_text(encoding="utf-8"):
+                statement += char
+                if char == ";" and sqlite3.complete_statement(statement):
+                    db.execute(statement)
+                    statement = ""
+            if statement.strip():
+                raise RuntimeError(f"Incomplete SQL in {path.name}")
+            db.execute("INSERT INTO schema_migrations(version, filename) VALUES (?, ?)",
+                       (version, path.name))
+        if history:
+            raise RuntimeError("Database contains newer migrations.")
 
 
 def seed_demo():

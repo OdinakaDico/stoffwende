@@ -1,0 +1,63 @@
+import os
+import tempfile
+import unittest
+from contextlib import closing
+from pathlib import Path
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from backend.database import HERE, connect, initialize
+from backend.demo_start import prepare_demo
+from backend.main import app
+
+
+class MigrationAndBagTest(unittest.TestCase):
+    def setUp(self):
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.dict(os.environ, STOFFWENDE_DB=str(Path(directory) / "test.db")))
+
+    def test_existing_database_survives_startup_and_restart(self):
+        with closing(connect()) as db, db:
+            db.executescript((HERE / "migrations/001_initial.sql").read_text())
+            db.executescript((HERE / "demo.sql").read_text())
+            db.execute("INSERT INTO supplier_accounts VALUES (1, 'supplier@example.com', 'test-hash')")
+            db.execute("INSERT INTO buyer_bags VALUES (1, 'test-token-hash')")
+            db.execute("INSERT INTO buyer_bag_items VALUES (1, 1, 2, 6, 'pickup')")
+        prepare_demo()
+        prepare_demo()
+        with closing(connect()) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0], 1)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM fabrics").fetchone()[0], 3)
+            self.assertEqual(db.execute("SELECT email FROM supplier_accounts").fetchone()[0], 'supplier@example.com')
+            self.assertEqual(db.execute("SELECT quantity_metres FROM buyer_bag_items").fetchone()[0], 6)
+
+    def test_failed_upgrade_rolls_back(self):
+        initialize()
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        migrations = directory / "migrations"
+        migrations.mkdir()
+        (migrations / "001_initial.sql").write_text((HERE / "migrations/001_initial.sql").read_text())
+        (migrations / "002_test.sql").write_text("CREATE TABLE example(id INTEGER); INVALID SQL;")
+        import sqlite3
+        with patch("backend.database.HERE", directory), self.assertRaises(sqlite3.OperationalError):
+            initialize()
+        with closing(connect()) as db:
+            self.assertIsNone(db.execute("SELECT name FROM sqlite_master WHERE name='example'").fetchone())
+            self.assertEqual(db.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0], 1)
+
+    def test_update_remove_and_ownership(self):
+        prepare_demo()
+        client = self.enterContext(TestClient(app, base_url="https://testserver"))
+        other = self.enterContext(TestClient(app, base_url="https://testserver"))
+        edit = {"quantity_metres": 6, "fulfilment": "pickup"}
+        self.assertEqual(client.post("/api/bag/items", json={"fabric_id": 2, **edit}).status_code, 200)
+        line_id = client.get("/api/bag").json()["items"][0]["line_id"]
+        url = f"/api/bag/items/{line_id}"
+        self.assertEqual(other.put(url, json=edit).status_code, 404)
+        self.assertEqual(other.delete(url).status_code, 404)
+        self.assertEqual(client.put(url, json={**edit, "quantity_metres": 40}).status_code, 422)
+        self.assertEqual(client.put(url, json={**edit, "quantity_metres": 7}).status_code, 204)
+        self.assertEqual(client.get("/api/bag").json()["subtotal_cents"], 3360)
+        self.assertEqual(client.delete(url).status_code, 204)
+        self.assertEqual(client.get("/api/bag").json(), {"items": [], "subtotal_cents": 0})
