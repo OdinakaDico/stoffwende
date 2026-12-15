@@ -24,11 +24,11 @@ Use Python 3.11 or newer in a virtual environment. From the repository root:
     python -m backend.database
     python -m uvicorn backend.main:app --reload
 
-Open http://127.0.0.1:8000/docs to try the API. Seeding is optional and adds the three example listings visible in the prototype screenshot. The schema is created on startup. Set STOFFWENDE_DB to change the SQLite file location.
+Open http://127.0.0.1:8000/docs to try the API. Seeding is optional and adds the three example listings visible in the prototype screenshot. Numbered SQL migrations in backend/migrations run automatically on startup. Migration 001 creates missing tables and adopts the existing StoffWende schema. Applied versions are recorded in schema_migrations. To change the schema, add the next numbered SQL file (for example 002_orders.sql) and leave applied files intact. Each statement must end with a semicolon. The runner manages the transaction. Set STOFFWENDE_DB to change the SQLite file location.
 
 ## Components
 
-- backend/database.py and schema.sql manage supplier and fabric records.
+- backend/database.py and backend/migrations/ manage supplier and fabric records.
 - backend/main.py serves GET /api/fabrics and GET /api/fabrics/{id}.
 - frontend/catalogue.mjs connects a same-origin web client to the search API. Example: findFabrics({q: "wool", city: "Augsburg", max_price_cents: 500}). The existing hosted demo is a separate application.
 - tests/ covers combined filters, detail lookup, input validation and safe demo seeding.

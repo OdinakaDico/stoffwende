@@ -14,14 +14,39 @@ router = APIRouter(prefix="/api/bag", tags=["Buyer bag"])
 BAG_COOKIE = "stoffwende_bag"
 
 
-class BagSelection(BaseModel):
-    fabric_id: int = Field(gt=0, le=9223372036854775807)
+class BagEdit(BaseModel):
     quantity_metres: float = Field(gt=0, allow_inf_nan=False)
     fulfilment: Literal["pickup", "delivery"]
 
 
+class BagSelection(BagEdit):
+    fabric_id: int = Field(gt=0, le=9223372036854775807)
+
+
 def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def validate_selection(item, fabric):
+    quantity = Decimal(str(item.quantity_metres))
+    minimum = Decimal(str(fabric["minimum_order_metres"]))
+    stock = Decimal(str(fabric["available_metres"]))
+
+    if quantity < minimum or quantity > stock:
+        raise HTTPException(422, f"Choose between {minimum} and {stock} metres.")
+    extra = quantity - minimum
+    if extra != extra.to_integral_value():
+        raise HTTPException(422, "Increase the minimum order in steps of 1 metre.")
+
+    if item.fulfilment == "pickup" and not fabric["pickup"]:
+        raise HTTPException(422, "Pickup is unavailable for this fabric.")
+    if item.fulfilment == "delivery":
+        threshold = fabric["delivery_from_metres"]
+        if threshold is None:
+            raise HTTPException(422, "Delivery is unavailable for this fabric.")
+        if quantity < Decimal(str(threshold)):
+            raise HTTPException(422, f"Delivery starts at {threshold} metres.")
+    return quantity
 
 
 @router.post("/items")
@@ -37,24 +62,8 @@ def save_bag_item(item: BagSelection, request: Request, response: Response):
         if fabric is None:
             raise HTTPException(404, "Fabric not found.")
 
-        quantity = Decimal(str(item.quantity_metres))
-        minimum = Decimal(str(fabric["minimum_order_metres"]))
+        quantity = validate_selection(item, fabric)
         stock = Decimal(str(fabric["available_metres"]))
-
-        if quantity < minimum or quantity > stock:
-            raise HTTPException(422, f"Choose between {minimum} and {stock} metres.")
-        extra = quantity - minimum
-        if extra != extra.to_integral_value():
-            raise HTTPException(422, "Increase the minimum order in steps of 1 metre.")
-
-        if item.fulfilment == "pickup" and not fabric["pickup"]:
-            raise HTTPException(422, "Pickup is unavailable for this fabric.")
-        if item.fulfilment == "delivery":
-            threshold = fabric["delivery_from_metres"]
-            if threshold is None:
-                raise HTTPException(422, "Delivery is unavailable for this fabric.")
-            if quantity < Decimal(str(threshold)):
-                raise HTTPException(422, f"Delivery starts at {threshold} metres.")
 
         bag = None
         if token:
@@ -105,6 +114,49 @@ def save_bag_item(item: BagSelection, request: Request, response: Response):
         "fulfilment": item.fulfilment,
         "subtotal_cents": int(subtotal.to_integral_value(rounding=ROUND_HALF_UP)),
     }
+
+
+def owned_line(db, line_id, request):
+    token = request.cookies.get(BAG_COOKIE, "")
+    line = db.execute("""
+        SELECT i.* FROM buyer_bag_items i JOIN buyer_bags b ON b.id = i.bag_id
+        WHERE i.id = ? AND b.token_hash = ?
+    """, (str(line_id), token_hash(token))).fetchone()
+    if line is None:
+        raise HTTPException(404, "Bag item not found.")
+    return line
+
+
+@router.put("/items/{line_id}", status_code=204)
+def update_item(line_id: int, item: BagEdit, request: Request):
+    with closing(connect()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        line = owned_line(db, line_id, request)
+        fabric = db.execute("SELECT * FROM fabrics WHERE id = ?", (line["fabric_id"],)).fetchone()
+        quantity = validate_selection(item, fabric)
+        other = db.execute("""
+            SELECT quantity_metres, fulfilment FROM buyer_bag_items
+            WHERE bag_id = ? AND fabric_id = ? AND id <> ?
+        """, (line["bag_id"], line["fabric_id"], line["id"])).fetchone()
+        if other:
+            if other["fulfilment"] == item.fulfilment:
+                raise HTTPException(409, "That option already has a bag line. Update that line first.")
+            if quantity + Decimal(str(other["quantity_metres"])) > Decimal(str(fabric["available_metres"])):
+                raise HTTPException(422, "Your combined quantity exceeds stock.")
+        db.execute("UPDATE buyer_bag_items SET quantity_metres = ?, fulfilment = ? WHERE id = ?",
+                   (item.quantity_metres, item.fulfilment, line["id"]))
+    return Response(status_code=204)
+
+
+@router.delete("/items/{line_id}", status_code=204)
+def remove_item(line_id: int, request: Request):
+    with closing(connect()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        line = owned_line(db, line_id, request)
+        db.execute("DELETE FROM buyer_bag_items WHERE id = ?", (line["id"],))
+    return Response(status_code=204)
+
+
 @router.get("")
 def read_bag(request: Request, response: Response):
     response.headers["Cache-Control"] = "no-store"
