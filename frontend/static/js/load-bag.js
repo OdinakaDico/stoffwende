@@ -39,7 +39,7 @@ async function loadBag() {
         subtotal,
         shipping: 0,
         total: subtotal,
-        canCheckout: false,
+        canCheckout: true,
       },
     });
   } catch (error) {
@@ -49,6 +49,36 @@ async function loadBag() {
 }
 
 loadBag();
+
+const placeOrder = document.querySelector("[data-finalise-order]");
+const orderFeedback = document.querySelector("[data-order-feedback]");
+placeOrder.addEventListener("click", async () => {
+  if (placeOrder.disabled || document.querySelector("[data-cart-line][data-saving]")) return;
+  const lines = document.querySelector("[data-bag-lines]");
+  lines.inert = true;
+  placeOrder.disabled = true;
+  orderFeedback.textContent = "Placing your demo order…";
+  try {
+    const response = await fetch("/api/bag/checkout", { method: "POST" });
+    const result = await response.json();
+    if (!response.ok) {
+      orderFeedback.textContent = typeof result.detail === "string"
+        ? result.detail : "Please review your bag before placing the order.";
+      await loadBag();
+      return;
+    }
+    const total = new Intl.NumberFormat("en-IE", {
+      style: "currency", currency: "EUR",
+    }).format(result.total_cents / 100);
+    window.StoffwendePageData.render({ bag: null });
+    orderFeedback.textContent = `Demo order ${result.reference} confirmed. Total: ${total}.`;
+  } catch {
+    orderFeedback.textContent = "Could not confirm the order. Refresh and check your bag before trying again.";
+  } finally {
+    lines.inert = false;
+    placeOrder.disabled = false;
+  }
+});
 
 document.addEventListener("submit", async (event) => {
   const form = event.target;

@@ -27,7 +27,7 @@ class MigrationAndBagTest(unittest.TestCase):
         prepare_demo()
         prepare_demo()
         with closing(connect()) as db:
-            self.assertEqual(db.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0], 1)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0], 2)
             self.assertEqual(db.execute("SELECT COUNT(*) FROM fabrics").fetchone()[0], 3)
             self.assertEqual(db.execute("SELECT email FROM supplier_accounts").fetchone()[0], 'supplier@example.com')
             self.assertEqual(db.execute("SELECT quantity_metres FROM buyer_bag_items").fetchone()[0], 6)
@@ -38,13 +38,14 @@ class MigrationAndBagTest(unittest.TestCase):
         migrations = directory / "migrations"
         migrations.mkdir()
         (migrations / "001_initial.sql").write_text((HERE / "migrations/001_initial.sql").read_text())
-        (migrations / "002_test.sql").write_text("CREATE TABLE example(id INTEGER); INVALID SQL;")
+        (migrations / "002_orders.sql").write_text((HERE / "migrations/002_orders.sql").read_text())
+        (migrations / "003_test.sql").write_text("CREATE TABLE example(id INTEGER); INVALID SQL;")
         import sqlite3
         with patch("backend.database.HERE", directory), self.assertRaises(sqlite3.OperationalError):
             initialize()
         with closing(connect()) as db:
             self.assertIsNone(db.execute("SELECT name FROM sqlite_master WHERE name='example'").fetchone())
-            self.assertEqual(db.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0], 1)
+            self.assertEqual(db.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0], 2)
 
     def test_update_remove_and_ownership(self):
         prepare_demo()
@@ -61,3 +62,35 @@ class MigrationAndBagTest(unittest.TestCase):
         self.assertEqual(client.get("/api/bag").json()["subtotal_cents"], 3360)
         self.assertEqual(client.delete(url).status_code, 204)
         self.assertEqual(client.get("/api/bag").json(), {"items": [], "subtotal_cents": 0})
+
+    def test_checkout_confirms_once_and_preserves_order_lines(self):
+        prepare_demo()
+        client = self.enterContext(TestClient(app, base_url="https://testserver"))
+        selection = {"fabric_id": 2, "quantity_metres": 5, "fulfilment": "pickup"}
+        self.assertEqual(client.post("/api/bag/items", json=selection).status_code, 200)
+        result = client.post("/api/bag/checkout")
+        self.assertEqual(result.status_code, 201)
+        self.assertEqual(result.json()["total_cents"], 2400)
+        self.assertEqual(client.get("/api/bag").json()["items"], [])
+        self.assertEqual(client.post("/api/bag/checkout").status_code, 409)
+        self.assertEqual(client.get("/api/fabrics/2").json()["available_metres"], 27)
+        with closing(connect()) as db:
+            order = db.execute("SELECT reference, total_cents FROM orders").fetchall()
+            self.assertEqual([tuple(row) for row in order], [(result.json()["reference"], 2400)])
+            line = db.execute("SELECT fabric_id, quantity_metres, subtotal_cents FROM order_items").fetchone()
+            self.assertEqual(tuple(line), (2, 5, 2400))
+
+    def test_stock_change_rolls_back_whole_checkout(self):
+        prepare_demo()
+        client = self.enterContext(TestClient(app, base_url="https://testserver"))
+        for fabric_id in (1, 2):
+            selection = {"fabric_id": fabric_id, "quantity_metres": 5, "fulfilment": "pickup"}
+            self.assertEqual(client.post("/api/bag/items", json=selection).status_code, 200)
+        with closing(connect()) as db, db:
+            db.execute("UPDATE fabrics SET available_metres = 4 WHERE id = 2")
+        self.assertEqual(client.post("/api/bag/checkout").status_code, 422)
+        self.assertEqual(len(client.get("/api/bag").json()["items"]), 2)
+        self.assertEqual(client.get("/api/fabrics/1").json()["available_metres"], 84)
+        with closing(connect()) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM orders").fetchone()[0], 0)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM order_items").fetchone()[0], 0)
