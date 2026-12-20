@@ -212,6 +212,23 @@
     currentAccount={...(currentAccount||{}),paymentMethod:event.detail.paymentMethod};
     currentCheckout={...(currentCheckout||{}),paymentMethod:event.detail.paymentMethod};
   });
+  let countRequest = 0;
+  async function refreshBagCount() {
+    if (!document.querySelector('header .bag-button .count')) return;
+    const request = ++countRequest;
+    try {
+      const response = await fetch('/api/bag', { cache: 'no-store' });
+      if (!response.ok) throw new Error('Bag request failed');
+      const bag = await response.json();
+      if (request === countRequest) render({ bagCount: bag.items.length });
+    } catch (error) {
+      console.error('Could not refresh the bag count.', error);
+    }
+  }
+  window.addEventListener('pageshow', () => {
+    if (!document.querySelector('[data-bag-title]')) refreshBagCount();
+  });
+  document.addEventListener('stoffwende:bag-saved', refreshBagCount);
   window.StoffwendePageData=Object.freeze({render});
   const initial=document.getElementById('page-data');
   render({bag:null,orders:[],account:null,business:null,...(initial?JSON.parse(initial.textContent):{})});
