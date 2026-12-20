@@ -1,5 +1,8 @@
 services:
   api:
+    depends_on:
+      frontend:
+        condition: service_healthy
     build: .
     working_dir: /workspaces/stoffwende
     volumes:
@@ -20,6 +23,11 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
 
+    healthcheck:
+      test: ["CMD", "test", "-s", "/frontend/static/css/output.css"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
     volumes:
       - ./frontend/templates:/frontend/templates
       - ./frontend/static:/frontend/static
