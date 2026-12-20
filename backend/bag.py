@@ -194,3 +194,86 @@ def read_bag(request: Request, response: Response):
         "items": items,
         "subtotal_cents": sum(item["subtotal_cents"] for item in items),
     }
+@router.post("/checkout", status_code=201)
+def checkout_bag(request: Request):
+    token = request.cookies.get(BAG_COOKIE)
+    if not token:
+        raise HTTPException(409, "Your bag is empty.")
+
+    with closing(connect()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+
+        bag = db.execute(
+            "SELECT id FROM buyer_bags WHERE token_hash = ?",
+            (token_hash(token),),
+        ).fetchone()
+        if bag is None:
+            raise HTTPException(409, "Your bag is empty.")
+
+        lines = db.execute(
+            """
+            SELECT fabric_id, quantity_metres, fulfilment
+            FROM buyer_bag_items
+            WHERE bag_id = ?
+            ORDER BY id
+            """,
+            (bag["id"],),
+        ).fetchall()
+        if not lines:
+            raise HTTPException(409, "Your bag is empty.")
+
+        reference = f"SW-{secrets.token_hex(8).upper()}"
+        order_id = db.execute(
+            """
+            INSERT INTO orders (reference, buyer_bag_id, total_cents)
+            VALUES (?, ?, 0)
+            """,
+            (reference, bag["id"]),
+        ).lastrowid
+
+        total_cents = 0
+        for line in lines:
+            fabric = db.execute(
+                "SELECT * FROM fabrics WHERE id = ?",
+                (line["fabric_id"],),
+            ).fetchone()
+            if fabric is None:
+                raise HTTPException(409, "A fabric in your bag is no longer available.")
+
+            selection = BagEdit(
+                quantity_metres=line["quantity_metres"],
+                fulfilment=line["fulfilment"],
+            )
+            quantity = validate_selection(selection, fabric)
+            subtotal_cents = int(
+                (quantity * fabric["price_cents_per_metre"])
+                .to_integral_value(rounding=ROUND_HALF_UP)
+            )
+            remaining = Decimal(str(fabric["available_metres"])) - quantity
+
+            db.execute(
+                """
+                INSERT INTO order_items (
+                    order_id, fabric_id, supplier_id, fabric_name, quantity_metres,
+                    price_cents_per_metre, subtotal_cents, fulfilment
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    order_id, fabric["id"], fabric["supplier_id"], fabric["name"],
+                    line["quantity_metres"], fabric["price_cents_per_metre"],
+                    subtotal_cents, line["fulfilment"],
+                ),
+            )
+            db.execute(
+                "UPDATE fabrics SET available_metres = ? WHERE id = ?",
+                (float(remaining), fabric["id"]),
+            )
+            total_cents += subtotal_cents
+
+        db.execute(
+            "UPDATE orders SET total_cents = ? WHERE id = ?",
+            (total_cents, order_id),
+        )
+        db.execute("DELETE FROM buyer_bag_items WHERE bag_id = ?", (bag["id"],))
+
+    return {"reference": reference, "total_cents": total_cents}
