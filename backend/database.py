@@ -3,6 +3,9 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
+from sqlalchemy import create_engine
+from sqlalchemy.pool import NullPool
+
 HERE = Path(__file__).parent
 
 
@@ -11,6 +14,10 @@ def connect():
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys = ON")
     return db
+
+
+# Reuse the configured SQLite path and foreign-key setup for each connection.
+engine = create_engine("sqlite://", creator=connect, poolclass=NullPool)
 
 
 def initialize():
