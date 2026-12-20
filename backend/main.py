@@ -1,4 +1,4 @@
-from contextlib import asynccontextmanager, closing
+from contextlib import asynccontextmanager
 from typing import Literal
 
 from .accounts import get_current_supplier, router as accounts_router
@@ -10,7 +10,10 @@ from fastapi.staticfiles import StaticFiles
 from fastapi import Depends, FastAPI, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .database import connect, initialize
+from sqlalchemy import func
+
+from .catalogue import fabric_details, fabrics, suppliers
+from .database import engine, initialize
 
 
 @asynccontextmanager
@@ -40,12 +43,6 @@ class Fabric(BaseModel):
     delivery_from_metres: float | None
 
 
-SELECT_FABRIC = """
-    SELECT f.*, s.name AS supplier, s.city
-    FROM fabrics f JOIN suppliers s ON s.id = f.supplier_id
-"""
-
-
 @app.get("/api/fabrics", response_model=list[Fabric])
 def catalogue(
     q: str = Query("", max_length=120),
@@ -56,39 +53,38 @@ def catalogue(
     fulfilment: Literal["pickup", "delivery"] | None = None,
     sort: Literal["featured", "price_asc", "price_desc"] = "featured",
 ):
-    conditions = ["f.available_metres >= f.minimum_order_metres"]
-    values = []
+    f = fabrics.c
+    statement = fabric_details.where(f.available_metres >= f.minimum_order_metres)
     if q.strip():
-        conditions.append("""instr(lower(f.name || ' ' || f.fabric_type || ' ' ||
-            f.composition || ' ' || f.colour || ' ' || s.city || ' ' || s.name), lower(?)) > 0""")
-        values.append(q.strip())
+        searchable = (
+            f.name + " " + f.fabric_type + " " + f.composition + " " + f.colour
+            + " " + suppliers.c.city + " " + suppliers.c.name
+        )
+        statement = statement.where(func.instr(func.lower(searchable), func.lower(q.strip())) > 0)
     if fabric_type:
-        placeholders = ", ".join("?" for _ in fabric_type)
-        conditions.append(f"f.fabric_type COLLATE NOCASE IN ({placeholders})")
-        values.extend(fabric_type)
-    for condition, value in [
-        ("s.city = ? COLLATE NOCASE", city),
-        ("f.price_cents_per_metre <= ?", max_price_cents),
-        ("f.minimum_order_metres <= ?", max_minimum_metres),
-    ]:
-        if value is not None:
-            conditions.append(condition)
-            values.append(value)
+        statement = statement.where(f.fabric_type.collate("NOCASE").in_(fabric_type))
+    if city is not None:
+        statement = statement.where(suppliers.c.city.collate("NOCASE") == city)
+    if max_price_cents is not None:
+        statement = statement.where(f.price_cents_per_metre <= max_price_cents)
+    if max_minimum_metres is not None:
+        statement = statement.where(f.minimum_order_metres <= max_minimum_metres)
     if fulfilment == "pickup":
-        conditions.append("f.pickup = 1")
+        statement = statement.where(f.pickup.is_(True))
     if fulfilment == "delivery":
-        conditions.append("f.delivery_from_metres <= f.available_metres")
-    ordering = {"featured": "f.id", "price_asc": "f.price_cents_per_metre, f.id",
-                "price_desc": "f.price_cents_per_metre DESC, f.id"}[sort]
-    sql = SELECT_FABRIC + " WHERE " + " AND ".join(conditions) + " ORDER BY " + ordering
-    with closing(connect()) as db:
-        return [dict(row) for row in db.execute(sql, values)]
+        statement = statement.where(f.delivery_from_metres <= f.available_metres)
+    if sort == "price_asc":
+        statement = statement.order_by(f.price_cents_per_metre)
+    elif sort == "price_desc":
+        statement = statement.order_by(f.price_cents_per_metre.desc())
+    with engine.connect() as db:
+        return db.execute(statement.order_by(f.id)).mappings().all()
 
 
 @app.get("/api/fabrics/{fabric_id}", response_model=Fabric)
 def fabric(fabric_id: int):
-    with closing(connect()) as db:
-        row = db.execute(SELECT_FABRIC + " WHERE f.id = ?", (fabric_id,)).fetchone()
+    with engine.connect() as db:
+        row = db.execute(fabric_details.where(fabrics.c.id == fabric_id)).mappings().one_or_none()
     if row is None:
         raise HTTPException(404, "Fabric not found")
     return dict(row)
@@ -159,24 +155,7 @@ def publish_fabric(
     values = details.model_dump()
     values["supplier_id"] = supplier["supplier_id"]
 
-    with closing(connect()) as db, db:
-        cursor = db.execute(
-            """
-            INSERT INTO fabrics (
-                supplier_id, name, fabric_type, colour, composition,
-                price_cents_per_metre, available_metres, minimum_order_metres,
-                width_cm, pickup, delivery_from_metres
-            ) VALUES (
-                :supplier_id, :name, :fabric_type, :colour, :composition,
-                :price_cents_per_metre, :available_metres, :minimum_order_metres,
-                :width_cm, :pickup, :delivery_from_metres
-            )
-            """,
-            values,
-        )
-        row = db.execute(
-            SELECT_FABRIC + " WHERE f.id = ?",
-            (cursor.lastrowid,),
-        ).fetchone()
-
-    return dict(row)
+    with engine.begin() as db:
+        result = db.execute(fabrics.insert().values(values))
+        fabric_id = result.inserted_primary_key[0]
+        return dict(db.execute(fabric_details.where(fabrics.c.id == fabric_id)).mappings().one())
