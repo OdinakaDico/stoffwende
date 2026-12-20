@@ -175,6 +175,7 @@
           }
 
           const saved = await response.json();
+          document.dispatchEvent(new Event('stoffwende:bag-saved'));
           status.textContent =
             `Saved to your bag: ${saved.quantity_metres} m of ${saved.name}.`;
         } catch {
