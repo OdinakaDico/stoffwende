@@ -1,18 +1,14 @@
-/* Standalone frontend interface controls. No accounts, requests or saved data. */
+/* Shared account and storefront controls. */
 (() => {
   'use strict';
-  // Public-page preview only. A future backend supplies the verified account role.
-  if (document.body.hasAttribute('data-role-preview') && document.body.dataset.roleSource !== 'server') {
-    const preview = new URLSearchParams(location.search).get('view');
-    if (['guest', 'buyer', 'supplier'].includes(preview)) document.body.dataset.role = preview;
-  }
-  const pageRole = ['guest', 'buyer', 'supplier'].includes(document.body.dataset.role) ? document.body.dataset.role : 'guest';
+  const supplierPreview = document.body.hasAttribute('data-role-preview') &&
+    new URLSearchParams(location.search).get('view') === 'supplier';
+  let pageRole = supplierPreview || document.body.dataset.role === 'supplier' ? 'supplier' : 'guest';
   document.body.dataset.role = pageRole;
   const boundDialogs = new WeakSet();
   const sessionActions = {};
-  if (pageRole === 'supplier') {
   sessionActions.signOut = async () => {
-    const response = await fetch('/api/suppliers/logout', {
+    const response = await fetch(pageRole === 'supplier' ? '/api/suppliers/logout' : '/api/buyers/logout', {
       method: 'POST',
       credentials: 'same-origin',
     });
@@ -21,7 +17,6 @@
       throw new Error('Sign out could not be confirmed. Please try again.');
     }
   };
-}
   let signingOut = false;
   async function signOut(button) {
     if (signingOut) return;
@@ -132,7 +127,7 @@ supplierSignupForm?.addEventListener('submit', async (event) => {
   const loginForm = document.getElementById('login-form');
   loginForm?.addEventListener('submit', async (event) => {
   const fields = new FormData(loginForm);
-  if (fields.get('role') !== 'supplier') return;
+  const supplierLogin = fields.get('role') === 'supplier';
 
   event.preventDefault();
   event.stopPropagation();
@@ -153,7 +148,7 @@ supplierSignupForm?.addEventListener('submit', async (event) => {
   status.textContent = 'Signing in…';
 
   try {
-    const response = await fetch('/api/suppliers/login', {
+    const response = await fetch(supplierLogin ? '/api/suppliers/login' : '/api/bag/buyers/login', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
@@ -164,7 +159,7 @@ supplierSignupForm?.addEventListener('submit', async (event) => {
     });
 
     if (response.status === 200) {
-      window.location.assign('supplier-workspace.html');
+      window.location.assign(supplierLogin ? 'supplier-workspace.html' : 'buyer_marketplace.html?view=buyer');
       return;
     }
 
@@ -179,6 +174,43 @@ supplierSignupForm?.addEventListener('submit', async (event) => {
 
   button.disabled = false;
 });
+  const buyerSignup = document.getElementById('buyer-signup-form');
+  buyerSignup?.addEventListener('submit', async event => {
+    event.preventDefault();
+    event.stopPropagation();
+    const button = buyerSignup.querySelector('button[type="submit"]');
+    if (button.disabled) return;
+    let status = buyerSignup.querySelector('[role="status"]');
+    if (!status) {
+      status = document.createElement('p');
+      status.className = 'hint span-2';
+      status.setAttribute('role', 'status');
+      buyerSignup.append(status);
+    }
+    const fields = new FormData(buyerSignup);
+    if (fields.get('password') !== fields.get('confirmation')) {
+      status.textContent = 'The passwords must match.';
+      return;
+    }
+    button.disabled = true;
+    status.textContent = 'Creating your account…';
+    try {
+      const response = await fetch('/api/bag/buyers/register', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({email: fields.get('email').trim(), password: fields.get('password')}),
+      });
+      if (response.ok) {
+        location.assign('buyer_marketplace.html?view=buyer');
+        return;
+      }
+      const result = await response.json();
+      status.textContent = typeof result.detail === 'string' ? result.detail : 'Check your email and password.';
+    } catch {
+      status.textContent = 'Could not confirm registration. Try signing in.';
+    } finally {
+      button.disabled = false;
+    }
+  });
   const resetForm = document.getElementById('password-reset-form');
   const roles = login?.querySelector('.login-options');
   const openers = new WeakMap();
@@ -269,5 +301,24 @@ supplierSignupForm?.addEventListener('submit', async (event) => {
       }
     }
   });
+  async function loadBuyerSession() {
+    try {
+      const response = await fetch('/api/buyers/me', {cache: 'no-store'});
+      if (!response.ok && response.status !== 401) throw new Error('Buyer session unavailable');
+      const account = response.ok ? await response.json() : null;
+      pageRole = account ? 'buyer' : 'guest';
+      document.body.dataset.role = pageRole;
+      if (!account && location.pathname.endsWith('/buyer_account.html')) {
+        location.replace('index.html?view=guest');
+        return;
+      }
+      window.StoffwendePageData?.render({account});
+      bindContent();
+      document.dispatchEvent(new CustomEvent('stoffwende:buyer-session', {detail: {signedIn: !!account}}));
+    } catch (error) {
+      console.error('Could not load the buyer session.', error);
+    }
+  }
+  if (pageRole !== 'supplier') window.addEventListener('pageshow', loadBuyerSession);
   bindContent();
 })();

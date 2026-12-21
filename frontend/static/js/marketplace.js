@@ -8,6 +8,73 @@
   let cards = root ? [...root.querySelectorAll('[data-fabric-card]')] : [];
   const supplierView = document.body.dataset.role === 'supplier';
   const selected = new Set(); let planning = false;
+  const savedFilter = root?.querySelector('[data-saved-filter]');
+  const savedOnly = root?.querySelector('#saved-only');
+  const bookmarkStatus = root?.querySelector('[data-bookmark-status]');
+  let savedIds = null;
+  let sessionVersion = 0;
+
+  function showBookmark(card) {
+    if (!savedFilter) return;
+    let button = card.querySelector('[data-bookmark]');
+    if (!savedIds) {
+      button?.remove();
+      return;
+    }
+    if (!button) {
+      button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'details-link';
+      button.dataset.bookmark = '';
+      card.querySelector('.card-bottom').prepend(button);
+    }
+    const saved = savedIds.has(Number(card.dataset.fabricId));
+    button.textContent = saved ? 'Saved' : 'Save fabric';
+    button.setAttribute('aria-pressed', String(saved));
+  }
+
+  document.addEventListener('stoffwende:buyer-session', async event => {
+    if (!savedFilter) return;
+    const version = ++sessionVersion;
+    savedIds = null;
+    savedOnly.checked = false;
+    savedFilter.hidden = true;
+    render();
+    if (!event.detail.signedIn) return;
+    try {
+      const response = await fetch('/api/buyers/bookmarks', {cache: 'no-store'});
+      if (!response.ok) throw new Error();
+      const ids = await response.json();
+      if (version !== sessionVersion) return;
+      savedIds = new Set(ids);
+      savedFilter.hidden = false;
+      render();
+    } catch {
+      bookmarkStatus.textContent = 'Could not load saved fabrics. Refresh to try again.';
+    }
+  });
+
+  root?.addEventListener('click', async event => {
+    const button = event.target.closest('[data-bookmark]');
+    if (!button || !savedIds || button.disabled) return;
+    const version = sessionVersion;
+    const id = Number(button.closest('[data-fabric-card]').dataset.fabricId);
+    const removing = savedIds.has(id);
+    button.disabled = true;
+    try {
+      const response = await fetch('/api/buyers/bookmarks/' + id, {method: removing ? 'DELETE' : 'PUT'});
+      if (!response.ok) throw new Error();
+      if (version !== sessionVersion) return;
+      if (removing) savedIds.delete(id);
+      else savedIds.add(id);
+      bookmarkStatus.textContent = removing ? 'Fabric removed from saved fabrics.' : 'Fabric saved.';
+      render();
+    } catch {
+      bookmarkStatus.textContent = 'Could not update saved fabrics. Check your sign-in and try again.';
+    } finally {
+      button.disabled = false;
+    }
+  });
   const target = () => Number(document.getElementById('target-quantity')?.value || 5);
   const method = () => document.getElementById('plan-method')?.value || 'pickup';
   function estimate(card) { const f=read(card), q=P.suggestedQuantity(f,target(),method()); return {...P.quote(f,q,method()),quantity:q}; }
@@ -35,7 +102,8 @@
     let count=0;
     cards.forEach(card=>{
       const f=read(card);
-      card.hidden=!(card.dataset.search.toLocaleLowerCase().includes(search)&&(!types.length||types.includes(card.dataset.type))&&(!regions.length||regions.includes(card.dataset.region))&&f.price<=price&&(!small||f.min<=5)&&(fulfilment==='any'||f[fulfilment]));
+      showBookmark(card);
+      card.hidden=!( (!savedOnly?.checked || savedIds?.has(Number(card.dataset.fabricId))) && card.dataset.search.toLocaleLowerCase().includes(search)&&(!types.length||types.includes(card.dataset.type))&&(!regions.length||regions.includes(card.dataset.region))&&f.price<=price&&(!small||f.min<=5)&&(fulfilment==='any'||f[fulfilment]));
       if(!card.hidden)count++;
       if(planning){const q=estimate(card);card.querySelector('[data-card-quantity]').textContent=`${q.quantity} m · ${method()}`;card.querySelector('[data-card-total]').textContent=q.ok?P.euro(q.total)+' total':'Unavailable';}
     });

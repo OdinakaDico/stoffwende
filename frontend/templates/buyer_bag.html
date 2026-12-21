@@ -10,13 +10,26 @@
 <script src="../static/js/page-data.js" defer></script><script src="../static/js/load-bag.js" defer></script></head><body class="account-page" data-role="buyer" data-page="bag">
 <div class="announcement-bar h-[31px] bg-green text-[#f7f2e9] flex items-center justify-center gap-[9px] text-[9px] tracking-[1.1px] phone:text-[7px] phone:h-[28px]">LEFTOVER FABRIC. FRESH POSSIBILITIES.</div>
 <header class="site-header phone:h-auto phone:min-h-[75px] phone:flex-wrap phone:py-[12px]">
-    <a href="buyer_marketplace.html?view=buyer" class="brand" aria-label="Stoffwende marketplace"><span class="brand-mark" aria-hidden="true">s<span>w</span></span>stoffwende<span class="brand-dot">.</span></a>
-    <nav class="header-actions flex-wrap" aria-label="Account navigation">
+    <a href="index.html" class="brand" aria-label="Stoffwende home" data-visible-roles="guest"><span class="brand-mark" aria-hidden="true">s<span>w</span></span>stoffwende<span class="brand-dot">.</span></a>
+    <nav class="header-actions flex-wrap" aria-label="Account navigation" data-visible-roles="guest">
+      <button class="login-button" id="login-button" type="button" data-open-dialog="login-dialog" aria-haspopup="dialog">Log in</button>
+      <a class="login-button" href="index.html">Home</a>
+      <a class="bag-button" href="buyer_bag.html" aria-label="Open bag"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M5 7h14l1 14H4L5 7Z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg><span class="bag-label">Bag</span><span class="count">0</span></a>
+    </nav>
+  <a href="buyer_marketplace.html?view=buyer" class="brand" aria-label="Stoffwende marketplace" data-visible-roles="buyer"><span class="brand-mark" aria-hidden="true">s<span>w</span></span>stoffwende<span class="brand-dot">.</span></a>
+    <nav class="header-actions flex-wrap" aria-label="Account navigation" data-visible-roles="buyer">
       <a class="login-button" href="buyer_orders.html">My orders</a>
       <a class="login-button" href="buyer_account.html">My account</a>
       <a class="login-button" href="buyer_marketplace.html?view=buyer">Home</a>
-      <a class="bag-button" href="buyer_bag.html" aria-label="Open bag" aria-current="page"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M5 7h14l1 14H4L5 7Z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg><span class="bag-label">Bag</span><span class="count">0</span></a>
+      <a class="bag-button" href="buyer_bag.html" aria-label="Open bag"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M5 7h14l1 14H4L5 7Z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg><span class="bag-label">Bag</span><span class="count">0</span></a>
     <button class="login-button" type="button" data-sign-out>Sign out</button></nav>
+  <a href="supplier-marketplace.html" class="brand" aria-label="Stoffwende marketplace" data-visible-roles="supplier"><span class="brand-mark" aria-hidden="true">s<span>w</span></span>stoffwende<span class="brand-dot">.</span></a>
+    <nav class="header-actions flex-wrap" aria-label="Account navigation" data-visible-roles="supplier">
+      <a class="login-button" href="supplier-marketplace.html">Marketplace</a>
+      <a class="login-button" href="supplier-workspace.html">Business profile</a>
+      <a class="login-button" href="supplier-orders.html">Orders</a>
+      <a class="login-button" href="supplier-account.html">My account</a>
+      <button class="login-button" type="button" data-sign-out>Sign out</button></nav>
   </header>
 
 <main class="account-main"><div class="account-heading"><p class="eyebrow">YOUR NEXT MAKE</p><h1 data-bag-title="">Your fabric bag (0)</h1></div><section class="account-panel mt-[20px]" data-bag-empty><h2>Your bag is empty.</h2><p>Find fabric for your next make.</p><a class="primary" href="buyer_marketplace.html?view=buyer" data-role-link>Explore fabrics</a></section><section class="account-panel mt-[20px]" data-bag-content="" hidden=""><div data-bag-lines></div><div class="review-block" data-shipping-breakdown hidden></div><div class="quote-box"><div class="quote-line"><span>Fabric subtotal</span><span data-bag-amount="subtotal"></span></div><div class="quote-line"><span>Seller delivery</span><span data-bag-amount="shipping"></span></div><div class="quote-line total"><span>Total incl. VAT</span><strong data-bag-amount="total"></strong></div></div><p class="hint" data-bag-blocked hidden>Review your bag before continuing.</p><div class="checkout-actions"><a class="secondary" href="buyer_marketplace.html?view=buyer" data-role-link>Continue shopping</a><button class="primary" type="button" data-finalise-order hidden>Place demo order</button></div></section><p role="status" aria-live="polite" data-order-feedback></p></main>
