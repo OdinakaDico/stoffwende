@@ -4,6 +4,7 @@ from typing import Literal
 from .accounts import get_current_supplier, router as accounts_router
 
 from .bag import router as bag_router
+from .buyers import router as buyers_router
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 
@@ -25,6 +26,7 @@ async def lifespan(app):
 app = FastAPI(title="StoffWende catalogue", version="0.1.0", lifespan=lifespan)
 app.include_router(accounts_router)
 app.include_router(bag_router)
+app.include_router(buyers_router)
 
 class Fabric(BaseModel):
     id: int

@@ -1,4 +1,4 @@
-import hashlib
+import time
 import secrets
 from contextlib import closing
 from decimal import Decimal, ROUND_HALF_UP
@@ -7,11 +7,12 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
+from .buyers import BAG_COOKIE, SESSION_COOKIE, digest
 from .database import connect
 
 
 router = APIRouter(prefix="/api/bag", tags=["Buyer bag"])
-BAG_COOKIE = "stoffwende_bag"
+
 
 
 class BagEdit(BaseModel):
@@ -23,8 +24,21 @@ class BagSelection(BagEdit):
     fabric_id: int = Field(gt=0, le=9223372036854775807)
 
 
-def token_hash(token: str) -> str:
-    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+def current_bag_id(db, request):
+    session = request.cookies.get(SESSION_COOKIE)
+    if session:
+        row = db.execute("""
+            SELECT b.bag_id FROM buyers b JOIN buyer_sessions s ON s.buyer_id = b.id
+            WHERE s.token_hash = ? AND s.expires_at > ?
+        """, (digest(session), int(time.time()))).fetchone()
+        if row:
+            return row[0]
+    guest = request.cookies.get(BAG_COOKIE)
+    if guest:
+        row = db.execute("SELECT id FROM buyer_bags WHERE token_hash = ?", (digest(guest),)).fetchone()
+        if row:
+            return row[0]
+    return None
 
 
 def validate_selection(item, fabric):
@@ -51,7 +65,6 @@ def validate_selection(item, fabric):
 
 @router.post("/items")
 def save_bag_item(item: BagSelection, request: Request, response: Response):
-    token = request.cookies.get(BAG_COOKIE)
     new_token = None
 
     with closing(connect()) as db, db:
@@ -65,20 +78,13 @@ def save_bag_item(item: BagSelection, request: Request, response: Response):
         quantity = validate_selection(item, fabric)
         stock = Decimal(str(fabric["available_metres"]))
 
-        bag = None
-        if token:
-            bag = db.execute(
-                "SELECT id FROM buyer_bags WHERE token_hash = ?", (token_hash(token),)
-            ).fetchone()
-
-        if bag is None:
+        bag_id = current_bag_id(db, request)
+        if bag_id is None:
             new_token = secrets.token_urlsafe(32)
             bag_id = db.execute(
                 "INSERT INTO buyer_bags (token_hash) VALUES (?)",
-                (token_hash(new_token),),
+                (digest(new_token),),
             ).lastrowid
-        else:
-            bag_id = bag["id"]
 
         other_line = db.execute(
             """
@@ -117,11 +123,8 @@ def save_bag_item(item: BagSelection, request: Request, response: Response):
 
 
 def owned_line(db, line_id, request):
-    token = request.cookies.get(BAG_COOKIE, "")
-    line = db.execute("""
-        SELECT i.* FROM buyer_bag_items i JOIN buyer_bags b ON b.id = i.bag_id
-        WHERE i.id = ? AND b.token_hash = ?
-    """, (str(line_id), token_hash(token))).fetchone()
+    line = db.execute("SELECT * FROM buyer_bag_items WHERE id = ? AND bag_id = ?",
+                      (str(line_id), current_bag_id(db, request))).fetchone()
     if line is None:
         raise HTTPException(404, "Bag item not found.")
     return line
@@ -160,9 +163,6 @@ def remove_item(line_id: int, request: Request):
 @router.get("")
 def read_bag(request: Request, response: Response):
     response.headers["Cache-Control"] = "no-store"
-    token = request.cookies.get(BAG_COOKIE)
-    if not token:
-        return {"items": [], "subtotal_cents": 0}
 
     with closing(connect()) as db:
         rows = db.execute(
@@ -176,10 +176,10 @@ def read_bag(request: Request, response: Response):
             JOIN buyer_bag_items AS i ON i.bag_id = b.id
             JOIN fabrics AS f ON f.id = i.fabric_id
             JOIN suppliers AS s ON s.id = f.supplier_id
-            WHERE b.token_hash = ?
+            WHERE b.id = ?
             ORDER BY i.id
             """,
-            (token_hash(token),),
+            (current_bag_id(db, request),),
         ).fetchall()
 
     items = []
@@ -196,18 +196,10 @@ def read_bag(request: Request, response: Response):
     }
 @router.post("/checkout", status_code=201)
 def checkout_bag(request: Request):
-    token = request.cookies.get(BAG_COOKIE)
-    if not token:
-        raise HTTPException(409, "Your bag is empty.")
-
     with closing(connect()) as db, db:
         db.execute("BEGIN IMMEDIATE")
-
-        bag = db.execute(
-            "SELECT id FROM buyer_bags WHERE token_hash = ?",
-            (token_hash(token),),
-        ).fetchone()
-        if bag is None:
+        bag_id = current_bag_id(db, request)
+        if bag_id is None:
             raise HTTPException(409, "Your bag is empty.")
 
         lines = db.execute(
@@ -217,7 +209,7 @@ def checkout_bag(request: Request):
             WHERE bag_id = ?
             ORDER BY id
             """,
-            (bag["id"],),
+            (bag_id,),
         ).fetchall()
         if not lines:
             raise HTTPException(409, "Your bag is empty.")
@@ -228,7 +220,7 @@ def checkout_bag(request: Request):
             INSERT INTO orders (reference, buyer_bag_id, total_cents)
             VALUES (?, ?, 0)
             """,
-            (reference, bag["id"]),
+            (reference, bag_id),
         ).lastrowid
 
         total_cents = 0
@@ -274,6 +266,6 @@ def checkout_bag(request: Request):
             "UPDATE orders SET total_cents = ? WHERE id = ?",
             (total_cents, order_id),
         )
-        db.execute("DELETE FROM buyer_bag_items WHERE bag_id = ?", (bag["id"],))
+        db.execute("DELETE FROM buyer_bag_items WHERE bag_id = ?", (bag_id,))
 
     return {"reference": reference, "total_cents": total_cents}
