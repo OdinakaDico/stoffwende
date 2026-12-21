@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
+from backend.database import engine
 from backend.demo_start import prepare_demo
 from backend.main import app
 
@@ -57,3 +58,39 @@ class BuyerShoppingTest(unittest.TestCase):
         self.assertEqual(self.client.get(url).json(), [2])
         self.assertEqual(self.client.delete(url + "/2").status_code, 204)
         self.assertEqual(self.client.get(url).json(), [])
+
+    def test_order_history_is_private_and_retains_checkout_snapshots(self):
+        history = "/api/buyers/orders"
+        self.assertEqual(self.client.get(history).status_code, 401)
+        self.add(2, 5)
+        guest = self.client.post("/api/bag/checkout").json()
+        self.assertFalse(guest["in_buyer_history"])
+        self.client.post("/api/bag/buyers/register", json=self.credentials).raise_for_status()
+        self.assertEqual(self.client.get(history).json(), [])
+        self.add(2, 5)
+        self.client.post("/api/bag/items", json={
+            "fabric_id": 3, "quantity_metres": 2, "fulfilment": "delivery"
+        }).raise_for_status()
+        first = self.client.post("/api/bag/checkout").json()
+        self.assertTrue(first["in_buyer_history"])
+        self.add(1, 3)
+        second = self.client.post("/api/bag/checkout").json()
+        with engine.begin() as db:
+            db.exec_driver_sql("UPDATE fabrics SET name = 'Renamed', price_cents_per_metre = 100 WHERE id = 2")
+        self.client.post("/api/buyers/logout").raise_for_status()
+        self.assertEqual(self.client.get(history).status_code, 401)
+        other = {**self.credentials, "email": "second@example.com"}
+        self.client.post("/api/bag/buyers/register", json=other).raise_for_status()
+        self.assertEqual(self.client.get(history).json(), [])
+        self.client.post("/api/buyers/logout").raise_for_status()
+        self.client.post("/api/bag/buyers/login", json=self.credentials).raise_for_status()
+        response = self.client.get(history)
+        self.assertEqual(response.headers["cache-control"], "no-store")
+        records = response.json()
+        self.assertEqual([o["reference"] for o in records], [second["reference"], first["reference"]])
+        self.assertEqual(records[1]["total_cents"], 2880)
+        self.assertTrue(records[1]["created_at"].endswith("Z"))
+        self.assertEqual(records[1]["items"], [
+            {"name": "Soft camel coating", "quantity_metres": 5, "fulfilment": "pickup", "subtotal_cents": 2400},
+            {"name": "Sage cotton twill", "quantity_metres": 2, "fulfilment": "delivery", "subtotal_cents": 480},
+        ])

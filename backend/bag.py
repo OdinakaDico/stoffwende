@@ -268,4 +268,7 @@ def checkout_bag(request: Request):
         )
         db.execute("DELETE FROM buyer_bag_items WHERE bag_id = ?", (bag_id,))
 
-    return {"reference": reference, "total_cents": total_cents}
+        in_buyer_history = db.execute(
+            "SELECT EXISTS(SELECT 1 FROM buyers WHERE bag_id = ?)", (bag_id,)
+        ).fetchone()[0]
+    return {"reference": reference, "total_cents": total_cents, "in_buyer_history": bool(in_buyer_history)}
