@@ -90,7 +90,54 @@ class BuyerShoppingTest(unittest.TestCase):
         self.assertEqual([o["reference"] for o in records], [second["reference"], first["reference"]])
         self.assertEqual(records[1]["total_cents"], 2880)
         self.assertTrue(records[1]["created_at"].endswith("Z"))
-        self.assertEqual(records[1]["items"], [
+        self.assertTrue(all(item["status"] == "confirmed" for item in records[1]["items"]))
+        snapshots = [{k: v for k, v in item.items() if k not in ("line_id", "status")}
+                     for item in records[1]["items"]]
+        self.assertEqual(snapshots, [
             {"name": "Soft camel coating", "quantity_metres": 5, "fulfilment": "pickup", "subtotal_cents": 2400},
             {"name": "Sage cotton twill", "quantity_metres": 2, "fulfilment": "delivery", "subtotal_cents": 480},
         ])
+
+    def test_supplier_fulfilment_is_scoped_to_own_order_lines(self):
+        from backend.accounts import password_hasher
+
+        password = "test-supplier-1234"
+        with engine.begin() as db:
+            for supplier_id in (2, 3):
+                db.exec_driver_sql("INSERT INTO supplier_accounts VALUES (?, ?, ?)", (
+                    supplier_id, f"s{supplier_id}@example.com", password_hasher.hash(password),
+                ))
+        self.client.post("/api/bag/buyers/register", json=self.credentials).raise_for_status()
+        self.add(2, 5)
+        self.client.post("/api/bag/items", json={
+            "fabric_id": 3, "quantity_metres": 2, "fulfilment": "delivery",
+        }).raise_for_status()
+        confirmation = self.client.post("/api/bag/checkout").json()
+        endpoint = "/api/suppliers/orders"
+        self.assertEqual(self.client.get(endpoint).status_code, 401)
+        clients = {}
+        for supplier_id in (2, 3):
+            client = self.enterContext(TestClient(app, base_url="https://testserver"))
+            client.post("/api/suppliers/login", json={
+                "email": f"s{supplier_id}@example.com", "password": password,
+            }).raise_for_status()
+            clients[supplier_id] = client
+        pickup, delivery = [clients[s].get(endpoint).json()[0] for s in (2, 3)]
+        self.assertEqual([pickup["reference"], delivery["reference"]], [confirmation["reference"]] * 2)
+        self.assertEqual([pickup["total_cents"], delivery["total_cents"]], [2400, 480])
+        self.assertEqual([len(pickup["items"]), len(delivery["items"])], [1, 1])
+        pickup_url = f"/api/suppliers/order-items/{pickup['items'][0]['line_id']}"
+        delivery_url = f"/api/suppliers/order-items/{delivery['items'][0]['line_id']}"
+        ready = {"status": "ready_for_pickup"}
+        sent = {"status": "dispatched"}
+        self.assertEqual(self.client.patch(pickup_url, json=ready).status_code, 401)
+        self.assertEqual(clients[3].patch(pickup_url, json=ready).status_code, 404)
+        self.assertEqual(clients[2].patch(pickup_url, json=sent).status_code, 422)
+        for _ in range(2):
+            self.assertEqual(clients[2].patch(pickup_url, json=ready).status_code, 204)
+        before = self.client.get("/api/buyers/orders").json()[0]
+        self.assertEqual([i["status"] for i in before["items"]], ["ready_for_pickup", "confirmed"])
+        self.assertEqual(clients[3].patch(delivery_url, json=sent).status_code, 204)
+        after = self.client.get("/api/buyers/orders").json()[0]
+        self.assertEqual([i["status"] for i in after["items"]], ["ready_for_pickup", "dispatched"])
+        self.assertEqual(after["total_cents"], confirmation["total_cents"])
