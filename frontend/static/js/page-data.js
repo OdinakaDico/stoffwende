@@ -107,8 +107,8 @@
   function methodName(method){return method==='pickup'?'Factory pickup':method==='delivery'?'Seller delivery':'Pickup and delivery';}
   function makeOrderModal(order,id){
     const dialog=node(orderModal);dialog.id=id;const heading=dialog.querySelector('h2');heading.id=`${id}-title`;dialog.setAttribute('aria-labelledby',heading.id);
-    fill(dialog,{number:order.number,description:`${methodName(order.fulfilment)} · ${order.statusLabel||label(order.status)}`,total:money(order.total)});
-    for(const item of order.items){const line=node('<div class="review-line"><span data-field="description"></span><span data-field="subtotal"></span></div>');fill(line,{description:`${item.name} · ${metres(item.quantity)}`,subtotal:money(item.subtotal)});dialog.querySelector('[data-order-items]').append(line);}
+    fill(dialog,{number:order.number,description:[order.dateLabel,methodName(order.fulfilment),order.statusLabel||label(order.status)].filter(Boolean).join(" · "),total:money(order.total)});
+    for(const item of order.items){const line=node('<div class="review-line"><span data-field="description"></span><span data-field="subtotal"></span></div>');fill(line,{description:[item.name,metres(item.quantity),item.fulfilment && methodName(item.fulfilment)].filter(Boolean).join(" · "),subtotal:money(item.subtotal)});dialog.querySelector('[data-order-items]').append(line);}
     for(const [key,description] of [['subtotal','Fabric subtotal'],['shipping','Delivery'],['paid','Paid'],['balance','Balance at collection']]){
       if(order[key]==null)continue;const line=node('<div class="review-line"><span data-field="description"></span><span data-field="amount"></span></div>');fill(line,{description,amount:money(order[key])});dialog.querySelector('[data-order-summary]').append(line);
     }
@@ -137,6 +137,12 @@
     for(const [index,order] of orders.entries()){
       const id=`order-${orderGeneration}-${index}`;
       const row=node('<tr data-table-row tabindex="0" aria-haspopup="dialog"><th scope="row"></th></tr>');row.dataset.openDialog=id;row.querySelector('th').textContent=order.number;
+      if (order.dateLabel) {
+        const date = document.createElement('small');
+        date.className = 'block';
+        date.textContent = order.dateLabel;
+        row.querySelector('th').append(date);
+      }
       const values=[order.items.map(item=>item.name).join(', ')];if(supplier)values.push(metres(order.items.reduce((sum,item)=>sum+item.quantity,0)));values.push(methodName(order.fulfilment),order.statusLabel||label(order.status),money(order.total));
       values.forEach((value,cellIndex)=>{
         const cell=document.createElement('td');

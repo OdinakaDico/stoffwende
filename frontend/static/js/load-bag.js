@@ -72,6 +72,13 @@ placeOrder.addEventListener("click", async () => {
     }).format(result.total_cents / 100);
     window.StoffwendePageData.render({ bag: null });
     orderFeedback.textContent = `Demo order ${result.reference} confirmed. Total: ${total}.`;
+    if (result.in_buyer_history) {
+      const link = document.createElement("a");
+      link.className = "text-button";
+      link.href = "buyer_orders.html";
+      link.textContent = "View my orders";
+      orderFeedback.append(" ", link);
+    }
   } catch {
     orderFeedback.textContent = "Could not confirm the order. Refresh and check your bag before trying again.";
   } finally {
