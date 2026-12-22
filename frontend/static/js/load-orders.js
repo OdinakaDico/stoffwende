@@ -65,6 +65,9 @@
   }
 
   window.addEventListener("pageshow", loadOrders);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") loadOrders();
+  });
 
   if (supplier) document.addEventListener("click", async event => {
     const button = event.target.closest("[data-update-fulfilment]");
