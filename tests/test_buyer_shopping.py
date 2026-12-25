@@ -63,8 +63,8 @@ class BuyerShoppingTest(unittest.TestCase):
         history = "/api/buyers/orders"
         self.assertEqual(self.client.get(history).status_code, 401)
         self.add(2, 5)
-        guest = self.client.post("/api/bag/checkout").json()
-        self.assertFalse(guest["in_buyer_history"])
+        self.assertEqual(self.client.post("/api/bag/checkout").status_code, 401)
+        self.assertEqual(self.client.get("/api/bag").json()["total_cents"], 2400)
         self.client.post("/api/bag/buyers/register", json=self.credentials).raise_for_status()
         self.assertEqual(self.client.get(history).json(), [])
         self.add(2, 5)

@@ -1,0 +1,143 @@
+import base64
+import os
+import tempfile
+import unittest
+from io import BytesIO
+from pathlib import Path
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from backend.demo_start import prepare_demo
+from backend.main import app
+
+
+class SupplierMarketplaceTest(unittest.TestCase):
+    def setUp(self):
+        self.directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.path = self.directory / "catalogue.sqlite3"
+        self.enterContext(patch.dict(os.environ, STOFFWENDE_DB=str(self.path)))
+        prepare_demo()
+        self.seller = self.client()
+        self.buyer = self.client()
+        self.register_supplier(self.seller, "weavers")
+
+    def client(self):
+        return self.enterContext(TestClient(app, base_url="https://testserver"))
+
+    def register_supplier(self, client, name):
+        client.post(
+            "/api/suppliers/register",
+            json={
+                "company": name,
+                "city": "Passau",
+                "email": f"{name}@example.com",
+                "password": "test-password-123",
+            },
+        ).raise_for_status()
+
+    def details(self, name, fee):
+        return dict(
+            name=name,
+            fabric_type="Cotton",
+            colour="Blue",
+            composition="Cotton",
+            price_cents_per_metre=500,
+            available_metres=8,
+            minimum_order_metres=1,
+            width_cm=140,
+            pickup=True,
+            delivery_from_metres=1,
+            region="Bavaria",
+            description="Handwoven fine cotton",
+            delivery_fee_cents=fee,
+        )
+
+    def publish(self, seller, name, fee, **extra):
+        response = seller.post(
+            "/api/fabrics", json={**self.details(name, fee), **extra}
+        )
+        response.raise_for_status()
+        return response.json()["id"]
+
+    def test_delivery_charged_once_per_supplier_and_snapshotted(self):
+        other = self.client()
+        self.register_supplier(other, "linen")
+        for client, name, fee, method in [
+            (self.seller, "Akwete", 425, "delivery"),
+            (self.seller, "Indigo", 650, "delivery"),
+            (self.seller, "Sample", 1200, "pickup"),
+            (other, "Linen", 200, "delivery"),
+        ]:
+            fabric_id = self.publish(client, name, fee)
+            self.buyer.post(
+                "/api/bag/items",
+                json=dict(fabric_id=fabric_id, quantity_metres=1, fulfilment=method),
+            ).raise_for_status()
+        self.assertEqual(self.buyer.get("/api/bag").json()["shipping_cents"], 850)
+        self.assertEqual(self.buyer.post("/api/bag/checkout").status_code, 401)
+        self.assertEqual(
+            self.buyer.get(f"/api/fabrics/{fabric_id}").json()["available_metres"], 8
+        )
+        self.buyer.post(
+            "/api/bag/buyers/register",
+            json={"email": "buyer@example.com", "password": "test-password-123"},
+        ).raise_for_status()
+        self.assertEqual(
+            self.buyer.post("/api/bag/checkout").json()["total_cents"], 2850
+        )
+        self.assertEqual(
+            self.buyer.get("/api/buyers/orders").json()[0]["shipping_cents"], 850
+        )
+        for client, total in [(self.seller, 2150), (other, 700)]:
+            self.assertEqual(
+                client.get("/api/suppliers/orders").json()[0]["total_cents"], total
+            )
+
+    def test_workspace_migration_preserves_listing_photo_and_independent_sessions(self):
+        image = BytesIO()
+        Image.new("RGB", (4, 3), "blue").save(image, format="PNG")
+        bad = self.seller.post(
+            "/api/fabrics", json={**self.details("Bad image", 100), "photo": "bm9wZQ=="}
+        )
+        self.assertEqual(bad.status_code, 422)
+        fabric_id = self.publish(
+            self.seller,
+            "Akwete",
+            100,
+            photo=base64.b64encode(image.getvalue()).decode(),
+        )
+        self.seller.post(
+            "/api/bag/buyers/register",
+            json={"email": "buyer@example.com", "password": "test-password-123"},
+        ).raise_for_status()
+        workspace = self.directory / "workspace" / "catalogue.sqlite3"
+        with patch.dict(
+            os.environ,
+            STOFFWENDE_DB=str(workspace),
+            STOFFWENDE_LEGACY_DB=str(self.path),
+        ):
+            prepare_demo()
+            self.assertEqual(self.seller.get("/api/buyers/me").status_code, 200)
+            (listing,) = self.seller.get("/api/suppliers/fabrics").json()
+            self.assertEqual(
+                (listing["region"], listing["description"], listing["has_photo"]),
+                ("Bavaria", "Handwoven fine cotton", True),
+            )
+            photo = self.buyer.get(f"/api/fabrics/{fabric_id}/photo")
+            self.assertEqual(Image.open(BytesIO(photo.content)).size, (4, 3))
+            self.publish(self.seller, "Workspace only", 0)
+            prepare_demo()
+            self.assertEqual(len(self.seller.get("/api/suppliers/fabrics").json()), 2)
+            self.seller.post("/api/suppliers/logout").raise_for_status()
+            self.assertEqual(self.seller.get("/api/suppliers/fabrics").status_code, 401)
+            self.assertEqual(self.seller.get("/api/buyers/me").status_code, 200)
+            self.seller.post(
+                "/api/suppliers/login",
+                json={"email": "weavers@example.com", "password": "test-password-123"},
+            ).raise_for_status()
+            self.assertEqual(len(self.seller.get("/api/suppliers/fabrics").json()), 2)
+            self.seller.post("/api/buyers/logout").raise_for_status()
+            self.assertEqual(self.seller.get("/api/buyers/me").status_code, 401)
+            self.assertEqual(self.seller.get("/api/suppliers/me").status_code, 200)
