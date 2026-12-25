@@ -7,3 +7,4 @@ node_modules/
 frontend/static/css/output.css
 npm-debug.log*
 .idea/
+.stoffwende-data/

@@ -37,8 +37,10 @@ async function loadBag() {
       bag: {
         items,
         subtotal,
-        shipping: 0,
-        total: subtotal,
+        shipping: saved.shipping_cents / 100,
+        shippingBreakdown: saved.items.filter(item => item.shipping_cents > 0)
+          .map(item => ({supplierName: item.supplier, amount: item.shipping_cents / 100})),
+        total: saved.total_cents / 100,
         canCheckout: true,
       },
     });
@@ -61,6 +63,19 @@ placeOrder.addEventListener("click", async () => {
   try {
     const response = await fetch("/api/bag/checkout", { method: "POST" });
     const result = await response.json();
+    if (response.status === 401) {
+      orderFeedback.textContent = "Log in or create a buyer account to place your order. Your bag is saved.";
+      for (const [label, dialog] of [["Log in", "login-dialog"], ["Create buyer account", "buyer-signup-dialog"]]) {
+        const action = document.createElement("button");
+        action.type = "button";
+        action.className = "secondary";
+        action.textContent = label;
+        action.dataset.openDialog = dialog;
+        action.dataset.loginRoleDefault = "buyer";
+        orderFeedback.append(" ", action);
+      }
+      return;
+    }
     if (!response.ok) {
       orderFeedback.textContent = typeof result.detail === "string"
         ? result.detail : "Please review your bag before placing the order.";

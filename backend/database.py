@@ -1,4 +1,6 @@
-import os
+from contextlib import contextmanager
+from .config import database_path
+from .storage import prepare_storage
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -10,7 +12,7 @@ HERE = Path(__file__).parent
 
 
 def connect():
-    db = sqlite3.connect(os.getenv("STOFFWENDE_DB", "stoffwende.sqlite3"))
+    db = sqlite3.connect(database_path())
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys = ON")
     return db
@@ -20,7 +22,15 @@ def connect():
 engine = create_engine("sqlite://", creator=connect, poolclass=NullPool)
 
 
+@contextmanager
+def write_transaction():
+    with engine.begin() as db:
+        db.exec_driver_sql("BEGIN IMMEDIATE")
+        yield db
+
+
 def initialize():
+    prepare_storage()
     migrations = sorted((HERE / "migrations").glob("[0-9][0-9][0-9]_*.sql"))
     if not migrations:
         raise RuntimeError("Missing database migrations.")

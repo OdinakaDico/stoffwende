@@ -1,9 +1,35 @@
 /* Shared account and storefront controls. */
 (() => {
   'use strict';
-  const supplierPreview = document.body.hasAttribute('data-role-preview') &&
-    new URLSearchParams(location.search).get('view') === 'supplier';
-  let pageRole = supplierPreview || document.body.dataset.role === 'supplier' ? 'supplier' : 'guest';
+  const supplierPage = document.body.dataset.authRequired === 'supplier' || document.body.dataset.role === 'supplier';
+  const homePage = document.body.dataset.page === 'index';
+  const bagPage = document.body.dataset.page === 'bag';
+  let pageRole = supplierPage ? 'supplier' : 'guest';
+
+  function notify(message) {
+    let banner = document.querySelector('[data-shop-notice]');
+    if (!banner) {
+      banner = document.createElement('p');
+      banner.dataset.shopNotice = '';
+      banner.className = 'account-panel';
+      banner.setAttribute('role', 'status');
+      (document.querySelector('main') || document.body).prepend(banner);
+    }
+    banner.textContent = message;
+  }
+
+  function signedIn(role, created) {
+    sessionStorage.setItem('shopRole', role);
+    if (created) sessionStorage.setItem('shopNotice', 'Account created. You are signed in as a ' + role + '.');
+    location.assign(role === 'supplier' ? 'supplier-workspace.html' :
+      bagPage ? 'buyer_bag.html' : 'buyer_marketplace.html?view=buyer');
+  }
+
+  const notice = sessionStorage.getItem('shopNotice');
+  if (notice) {
+    sessionStorage.removeItem('shopNotice');
+    notify(notice);
+  }
   document.body.dataset.role = pageRole;
   const boundDialogs = new WeakSet();
   const sessionActions = {};
@@ -26,6 +52,7 @@
     signingOut = true; button.disabled = true; button.setAttribute('aria-busy', 'true'); status.textContent = '';
     try {
       if (sessionActions.signOut) await sessionActions.signOut();
+      sessionStorage.removeItem('shopRole');
       location.assign('index.html?view=guest');
     } catch (error) { status.textContent = error.message || 'Sign out failed. Please try again.'; }
     finally { signingOut = false; button.disabled = false; button.setAttribute('aria-busy', 'false'); }
@@ -77,6 +104,17 @@
     fields.querySelectorAll('input').forEach(field => { field.disabled = !input.checked; });
   }
 
+  function formStatus(form) {
+    let element = form.querySelector('[role="status"], #supplier-signup-status');
+    if (!element) {
+      element = document.createElement('p');
+      element.className = 'hint span-2';
+      form.append(element);
+    }
+    element.setAttribute('role', 'status');
+    return element;
+  }
+
   const login = document.getElementById('login-dialog');
   const supplierSignupForm = document.getElementById('supplier-signup-form');
 
@@ -85,7 +123,7 @@ supplierSignupForm?.addEventListener('submit', async (event) => {
   event.stopPropagation();
 
   const button = supplierSignupForm.querySelector('button[type="submit"]');
-  const status = document.getElementById('supplier-signup-status');
+  const status = formStatus(supplierSignupForm);
   if (button.disabled) return;
 
   const fields = new FormData(supplierSignupForm);
@@ -105,9 +143,7 @@ supplierSignupForm?.addEventListener('submit', async (event) => {
     });
 
     if (response.status === 201) {
-      supplierSignupForm.reset();
-      status.textContent =
-        'Account created. Close this window and choose Log in → Supplier.';
+      signedIn('supplier', true);
     } else if (response.status === 409) {
       status.textContent =
         'This email is already registered. Use Log in → Supplier.';
@@ -135,15 +171,7 @@ supplierSignupForm?.addEventListener('submit', async (event) => {
   const button = loginForm.querySelector('button[type="submit"]');
   if (button.disabled) return;
 
-  let status = loginForm.querySelector('[data-form-preview-status]');
-  if (!status) {
-    status = document.createElement('p');
-    status.className = 'hint span-2';
-    status.dataset.formPreviewStatus = '';
-    status.setAttribute('role', 'status');
-    loginForm.append(status);
-  }
-
+  const status = formStatus(loginForm);
   button.disabled = true;
   status.textContent = 'Signing in…';
 
@@ -159,7 +187,7 @@ supplierSignupForm?.addEventListener('submit', async (event) => {
     });
 
     if (response.status === 200) {
-      window.location.assign(supplierLogin ? 'supplier-workspace.html' : 'buyer_marketplace.html?view=buyer');
+      signedIn(supplierLogin ? 'supplier' : 'buyer', false);
       return;
     }
 
@@ -180,13 +208,7 @@ supplierSignupForm?.addEventListener('submit', async (event) => {
     event.stopPropagation();
     const button = buyerSignup.querySelector('button[type="submit"]');
     if (button.disabled) return;
-    let status = buyerSignup.querySelector('[role="status"]');
-    if (!status) {
-      status = document.createElement('p');
-      status.className = 'hint span-2';
-      status.setAttribute('role', 'status');
-      buyerSignup.append(status);
-    }
+    const status = formStatus(buyerSignup);
     const fields = new FormData(buyerSignup);
     if (fields.get('password') !== fields.get('confirmation')) {
       status.textContent = 'The passwords must match.';
@@ -200,7 +222,7 @@ supplierSignupForm?.addEventListener('submit', async (event) => {
         body: JSON.stringify({email: fields.get('email').trim(), password: fields.get('password')}),
       });
       if (response.ok) {
-        location.assign('buyer_marketplace.html?view=buyer');
+        signedIn('buyer', true);
         return;
       }
       const result = await response.json();
@@ -301,24 +323,41 @@ supplierSignupForm?.addEventListener('submit', async (event) => {
       }
     }
   });
-  async function loadBuyerSession() {
+  async function sessionFor(role) {
+    const response = await fetch('/api/' + role + 's/me', {cache: 'no-store'});
+    if (response.status === 401) return null;
+    if (!response.ok) throw new Error('Session temporarily unavailable');
+    return response.json();
+  }
+
+  async function restoreSession() {
     try {
-      const response = await fetch('/api/buyers/me', {cache: 'no-store'});
-      if (!response.ok && response.status !== 401) throw new Error('Buyer session unavailable');
-      const account = response.ok ? await response.json() : null;
-      pageRole = account ? 'buyer' : 'guest';
-      document.body.dataset.role = pageRole;
-      if (!account && location.pathname.endsWith('/buyer_account.html')) {
-        location.replace('index.html?view=guest');
+      let role = supplierPage || (homePage && sessionStorage.getItem('shopRole') === 'supplier')
+        ? 'supplier' : 'buyer';
+      let account = await sessionFor(role);
+      if (homePage && !account) {
+        role = role === 'buyer' ? 'supplier' : 'buyer';
+        account = await sessionFor(role);
+      }
+      if (!account && (supplierPage || document.body.dataset.page === 'account')) {
+        sessionStorage.setItem('shopNotice', 'Please log in to open your account.');
+        location.replace('index.html');
         return;
       }
-      window.StoffwendePageData?.render({account});
+      pageRole = account ? role : 'guest';
+      document.body.dataset.role = pageRole;
+      if (pageRole === 'supplier' && supplierPage) {
+        window.StoffwendePageData?.render({business: {id: account.supplier_id, name: account.company, city: account.city}});
+      } else {
+        window.StoffwendePageData?.render({account: role === 'buyer' ? account : null});
+      }
       bindContent();
-      document.dispatchEvent(new CustomEvent('stoffwende:buyer-session', {detail: {signedIn: !!account}}));
-    } catch (error) {
-      console.error('Could not load the buyer session.', error);
+      document.dispatchEvent(new CustomEvent('stoffwende:buyer-session', {detail: {signedIn: pageRole === 'buyer'}}));
+    } catch {
+      notify('Could not check your session. Refresh to try again.');
     }
   }
-  if (pageRole !== 'supplier') window.addEventListener('pageshow', loadBuyerSession);
+
+  window.addEventListener('pageshow', restoreSession);
   bindContent();
 })();

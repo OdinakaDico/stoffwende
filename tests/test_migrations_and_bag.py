@@ -27,7 +27,7 @@ class MigrationAndBagTest(unittest.TestCase):
         prepare_demo()
         prepare_demo()
         with closing(connect()) as db:
-            self.assertEqual(db.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0], 3)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0], 5)
             self.assertEqual(db.execute("SELECT COUNT(*) FROM fabrics").fetchone()[0], 3)
             self.assertEqual(db.execute("SELECT email FROM supplier_accounts").fetchone()[0], 'supplier@example.com')
             self.assertEqual(db.execute("SELECT quantity_metres FROM buyer_bag_items").fetchone()[0], 6)
@@ -40,13 +40,15 @@ class MigrationAndBagTest(unittest.TestCase):
         (migrations / "001_initial.sql").write_text((HERE / "migrations/001_initial.sql").read_text())
         (migrations / "002_orders.sql").write_text((HERE / "migrations/002_orders.sql").read_text())
         (migrations / "003_buyer_accounts.sql").write_text((HERE / "migrations/003_buyer_accounts.sql").read_text())
-        (migrations / "004_test.sql").write_text("CREATE TABLE example(id INTEGER); INVALID SQL;")
+        (migrations / "004_order_fulfilment.sql").write_text((HERE / "migrations/004_order_fulfilment.sql").read_text())
+        (migrations / "005_listing_details.sql").write_text((HERE / "migrations/005_listing_details.sql").read_text())
+        (migrations / "006_test.sql").write_text("CREATE TABLE example(id INTEGER); INVALID SQL;")
         import sqlite3
         with patch("backend.database.HERE", directory), self.assertRaises(sqlite3.OperationalError):
             initialize()
         with closing(connect()) as db:
             self.assertIsNone(db.execute("SELECT name FROM sqlite_master WHERE name='example'").fetchone())
-            self.assertEqual(db.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0], 3)
+            self.assertEqual(db.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0], 5)
 
     def test_update_remove_and_ownership(self):
         prepare_demo()
@@ -62,11 +64,12 @@ class MigrationAndBagTest(unittest.TestCase):
         self.assertEqual(client.put(url, json={**edit, "quantity_metres": 7}).status_code, 204)
         self.assertEqual(client.get("/api/bag").json()["subtotal_cents"], 3360)
         self.assertEqual(client.delete(url).status_code, 204)
-        self.assertEqual(client.get("/api/bag").json(), {"items": [], "subtotal_cents": 0})
+        self.assertEqual(client.get("/api/bag").json(), {"items": [], "subtotal_cents": 0, "shipping_cents": 0, "total_cents": 0})
 
     def test_checkout_confirms_once_and_preserves_order_lines(self):
         prepare_demo()
         client = self.enterContext(TestClient(app, base_url="https://testserver"))
+        client.post("/api/bag/buyers/register", json={"email": "buyer@example.com", "password": "test-checkout"}).raise_for_status()
         selection = {"fabric_id": 2, "quantity_metres": 5, "fulfilment": "pickup"}
         self.assertEqual(client.post("/api/bag/items", json=selection).status_code, 200)
         result = client.post("/api/bag/checkout")
@@ -84,6 +87,7 @@ class MigrationAndBagTest(unittest.TestCase):
     def test_stock_change_rolls_back_whole_checkout(self):
         prepare_demo()
         client = self.enterContext(TestClient(app, base_url="https://testserver"))
+        client.post("/api/bag/buyers/register", json={"email": "buyer@example.com", "password": "test-checkout"}).raise_for_status()
         for fabric_id in (1, 2):
             selection = {"fabric_id": fabric_id, "quantity_metres": 5, "fulfilment": "pickup"}
             self.assertEqual(client.post("/api/bag/items", json=selection).status_code, 200)
