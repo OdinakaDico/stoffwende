@@ -6,22 +6,10 @@ if (publishForm) {
   const status = publishForm.querySelector("[data-form-status]");
   status.setAttribute("role", "status");
 
-  // The current API takes the city from the signed-in supplier's profile.
-  // Region, description, and photos are not yet stored for new listings.
-  for (const name of ["region", "description", "photo"]) {
-    fields.namedItem(name).disabled = true;
-  }
-
-  // These are the current marketplace demo terms.
   fields.namedItem("step").value = "1";
   fields.namedItem("step").readOnly = true;
-  fields.namedItem("shipping").value = "0";
-  fields.namedItem("shipping").readOnly = true;
-
   publishForm.querySelector(".listing-editor-intro").textContent =
-    "Your listing uses your business city. Orders use 1 m increments. " +
-    "Delivery, if offered, is free in this demo. Region, description and photo are unavailable.";
-
+    "Delivery fees apply once per supplier per order. For different fees, the highest applies.";
   let submitting = false;
 
   publishForm.addEventListener("submit", async (event) => {
@@ -40,6 +28,9 @@ if (publishForm) {
       available_metres: Number(data.get("stock")),
       minimum_order_metres: Number(data.get("minimum")),
       width_cm: Number(data.get("width")),
+      region: data.get("region"),
+      description: data.get("description").trim(),
+      delivery_fee_cents: delivery ? Math.round(Number(data.get("shipping")) * 100) : 0,
       pickup: fields.namedItem("pickup").checked,
       delivery_from_metres: delivery ? Number(data.get("delivery_minimum")) : null,
     };
@@ -49,6 +40,19 @@ if (publishForm) {
     status.textContent = "Publishing fabric…";
 
     try {
+      const photo = fields.namedItem("photo").files[0];
+      if (photo) {
+        if (photo.size > 3 * 1024 * 1024) {
+          status.textContent = "Choose a photo under 3 MB.";
+          return;
+        }
+        fabric.photo = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result.split(",")[1]);
+          reader.onerror = reject;
+          reader.readAsDataURL(photo);
+        });
+      }
       const response = await fetch("/api/fabrics", {
         method: "POST",
         credentials: "same-origin",
@@ -57,7 +61,8 @@ if (publishForm) {
       });
 
       if (response.status === 201) {
-        window.location.assign("buyer_marketplace.html?view=guest");
+        sessionStorage.setItem("shopNotice", "Fabric published. Your listing is available on the marketplace.");
+        window.location.assign("supplier-marketplace.html");
         return;
       }
 
@@ -73,9 +78,9 @@ if (publishForm) {
     } catch {
       status.textContent =
         "Could not confirm publication. Check the marketplace before trying again.";
+    } finally {
+      submitting = false;
+      button.disabled = false;
     }
-
-    submitting = false;
-    button.disabled = false;
   });
 }

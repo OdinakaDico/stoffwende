@@ -31,7 +31,7 @@
       dateLabel: date.format(new Date(order.created_at)), status: summary,
       statusLabel: labels[summary] || "Mixed statuses",
       fulfilment: methods.size === 1 ? items[0].fulfilment : "mixed",
-      items, subtotal: total, shipping: 0, total,
+      items, subtotal: (order.total_cents - order.shipping_cents) / 100, shipping: order.shipping_cents / 100, total,
     };
   }
 

@@ -228,7 +228,7 @@
     if (!Array.isArray(input)) throw new TypeError('Pass an array of saved listings to StoffwendeListings.render().');
     const values=input.map(normalise), ids=new Set();
     values.forEach(value=>{if(ids.has(value.id))throw new TypeError(`Duplicate listing id: ${value.id}`);ids.add(value.id);});
-    const supplierId=new URLSearchParams(location.search).get('supplier_id')||grid.dataset.supplierId;
+    const supplierId = workspace ? null : new URLSearchParams(location.search).get('supplier_id') || grid.dataset.supplierId;
     const visible=values.filter(value=>(workspace||value.status==='published')&&(!supplierId||value.supplierId===supplierId));
     // Build first so invalid data leaves the currently rendered view intact.
     const cards=document.createDocumentFragment(),details=document.createDocumentFragment();generation++;
