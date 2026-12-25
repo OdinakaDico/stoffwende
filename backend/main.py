@@ -1,7 +1,11 @@
 from contextlib import asynccontextmanager
 from typing import Literal
 
-from .accounts import get_current_supplier, router as accounts_router
+from .accounts import router as accounts_router
+from .auth import get_current_supplier
+from .models import FabricPhoto
+from .photos import listing_photo
+from .config import PHOTO_BYTES
 
 from .orders import router as orders_router
 from .bag import router as bag_router
@@ -9,10 +13,10 @@ from .buyers import router as buyers_router
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from sqlalchemy import func
+from sqlalchemy import func, select
 
 from .catalogue import fabric_details, fabrics, suppliers
 from .database import engine, initialize
@@ -45,6 +49,10 @@ class Fabric(BaseModel):
     width_cm: float
     pickup: bool
     delivery_from_metres: float | None
+    region: str
+    description: str
+    has_photo: bool
+    delivery_fee_cents: int
 
 
 @app.get("/api/fabrics", response_model=list[Fabric])
@@ -83,6 +91,23 @@ def catalogue(
         statement = statement.order_by(f.price_cents_per_metre.desc())
     with engine.connect() as db:
         return db.execute(statement.order_by(f.id)).mappings().all()
+
+
+@app.get("/api/suppliers/fabrics", response_model=list[Fabric])
+def own_fabrics(response: Response, supplier: dict = Depends(get_current_supplier)):
+    response.headers["Cache-Control"] = "no-store"
+    with engine.connect() as db:
+        return db.execute(fabric_details.where(fabrics.c.supplier_id == supplier["supplier_id"])
+                          .order_by(fabrics.c.id.desc())).mappings().all()
+
+
+@app.get("/api/fabrics/{fabric_id}/photo")
+def fabric_photo(fabric_id: int):
+    with engine.connect() as db:
+        content = db.scalar(select(FabricPhoto.content).where(FabricPhoto.fabric_id == fabric_id))
+    if content is None:
+        raise HTTPException(404, "Photo not found.")
+    return Response(content, media_type="image/jpeg")
 
 
 @app.get("/api/fabrics/{fabric_id}", response_model=Fabric)
@@ -132,12 +157,19 @@ class FabricCreate(BaseModel):
     pickup: bool
     delivery_from_metres: float | None = Field(default=None, gt=0)
 
+    region: str = Field(default="", max_length=80)
+    description: str = Field(default="", max_length=1000)
+    photo: str | None = Field(default=None, max_length=4 * ((PHOTO_BYTES + 2) // 3))
+    delivery_fee_cents: int = Field(default=0, ge=0, le=2_147_483_647)
+
     @model_validator(mode="after")
     def check_order_terms(self):
         if self.minimum_order_metres > self.available_metres:
             raise ValueError("The minimum order exceeds the available stock.")
 
         if self.delivery_from_metres is None:
+            if self.delivery_fee_cents:
+                raise ValueError("A delivery fee requires seller delivery.")
             if not self.pickup:
                 raise ValueError("Offer pickup or enter a delivery minimum.")
         elif not (
@@ -156,10 +188,13 @@ def publish_fabric(
     details: FabricCreate,
     supplier: dict = Depends(get_current_supplier),
 ):
-    values = details.model_dump()
+    values = details.model_dump(exclude={"photo"})
+    image = listing_photo(details.photo) if details.photo is not None else None
     values["supplier_id"] = supplier["supplier_id"]
 
     with engine.begin() as db:
         result = db.execute(fabrics.insert().values(values))
         fabric_id = result.inserted_primary_key[0]
+        if image is not None:
+            db.execute(FabricPhoto.__table__.insert().values(fabric_id=fabric_id, content=image))
         return dict(db.execute(fabric_details.where(fabrics.c.id == fabric_id)).mappings().one())

@@ -2,23 +2,20 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
-from sqlalchemy import column, select, table, update
+from sqlalchemy import select, update
 
-from .accounts import get_current_supplier
-from .buyers import current_buyer
+from .auth import get_current_supplier, current_buyer
+from .models import Order, OrderItem
 from .database import engine
 
 router = APIRouter(tags=["Orders"])
-orders = table("orders", column("id"), column("buyer_bag_id"), column("reference"), column("created_at"))
-items = table("order_items", column("id"), column("order_id"), column("supplier_id"),
-              column("fabric_name"), column("quantity_metres"), column("fulfilment"),
-              column("subtotal_cents"), column("status"))
+orders, items = Order.__table__, OrderItem.__table__
 
 
 def order_history(db, scope):
     statement = (
         select(orders.c.reference, orders.c.created_at, items.c.id, items.c.fabric_name,
-               items.c.quantity_metres, items.c.fulfilment, items.c.subtotal_cents, items.c.status)
+               items.c.quantity_metres, items.c.fulfilment, items.c.subtotal_cents, items.c.status, items.c.delivery_fee_cents)
         .select_from(orders.join(items, orders.c.id == items.c.order_id))
         .where(scope)
         .order_by(orders.c.created_at.desc(), orders.c.id.desc(), items.c.id)
@@ -31,10 +28,12 @@ def order_history(db, scope):
                 "reference": reference,
                 "created_at": row["created_at"].replace(" ", "T") + "Z",
                 "total_cents": 0,
+                "shipping_cents": 0,
                 "items": [],
             }
         order = history[reference]
-        order["total_cents"] += row["subtotal_cents"]
+        order["total_cents"] += row["subtotal_cents"] + row["delivery_fee_cents"]
+        order["shipping_cents"] += row["delivery_fee_cents"]
         order["items"].append({
             "line_id": row["id"], "name": row["fabric_name"],
             "quantity_metres": row["quantity_metres"], "fulfilment": row["fulfilment"],

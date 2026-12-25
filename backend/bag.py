@@ -1,18 +1,20 @@
-import time
 import secrets
-from contextlib import closing
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
+from sqlalchemy import delete, select, update
+from sqlalchemy.dialects.sqlite import insert
 
-from .buyers import BAG_COOKIE, SESSION_COOKIE, digest
-from .database import connect
-
+from .auth import buyer_session, current_buyer, digest
+from .config import BAG_COOKIE, SESSION_SECONDS
+from .database import engine, write_transaction
+from .models import BagItem, BuyerBag, Fabric, Order, OrderItem, Supplier
 
 router = APIRouter(prefix="/api/bag", tags=["Buyer bag"])
-
+lines = BagItem.__table__
+fabrics = Fabric.__table__
 
 
 class BagEdit(BaseModel):
@@ -25,19 +27,14 @@ class BagSelection(BagEdit):
 
 
 def current_bag_id(db, request):
-    session = request.cookies.get(SESSION_COOKIE)
-    if session:
-        row = db.execute("""
-            SELECT b.bag_id FROM buyers b JOIN buyer_sessions s ON s.buyer_id = b.id
-            WHERE s.token_hash = ? AND s.expires_at > ?
-        """, (digest(session), int(time.time()))).fetchone()
-        if row:
-            return row[0]
-    guest = request.cookies.get(BAG_COOKIE)
-    if guest:
-        row = db.execute("SELECT id FROM buyer_bags WHERE token_hash = ?", (digest(guest),)).fetchone()
-        if row:
-            return row[0]
+    buyer = buyer_session(db, request)
+    if buyer:
+        return buyer["bag_id"]
+    token = request.cookies.get(BAG_COOKIE)
+    if token:
+        return db.scalar(
+            select(BuyerBag.id).where(BuyerBag.token_hash == digest(token))
+        )
     return None
 
 
@@ -63,68 +60,96 @@ def validate_selection(item, fabric):
     return quantity
 
 
+def fabric_by_id(db, fabric_id):
+    fabric = (
+        db.execute(select(fabrics).where(Fabric.id == fabric_id))
+        .mappings()
+        .one_or_none()
+    )
+    if fabric is None:
+        raise HTTPException(404, "Fabric not found.")
+    return fabric
+
+
+def cents(quantity, price):
+    return int(
+        (Decimal(str(quantity)) * price).to_integral_value(rounding=ROUND_HALF_UP)
+    )
+
+
+def validate_other_line(db, bag_id, fabric, item, condition):
+    other = (
+        db.execute(
+            select(lines).where(
+                BagItem.bag_id == bag_id, BagItem.fabric_id == fabric["id"], condition
+            )
+        )
+        .mappings()
+        .all()
+    )
+    for line in other:
+        if line["fulfilment"] == item.fulfilment:
+            raise HTTPException(
+                409, "That option already has a bag line. Update that line first."
+            )
+    total = sum(
+        (Decimal(str(line["quantity_metres"])) for line in other),
+        Decimal(str(item.quantity_metres)),
+    )
+    if total > Decimal(str(fabric["available_metres"])):
+        raise HTTPException(
+            422, "Your combined pickup and delivery quantity exceeds stock."
+        )
+
+
 @router.post("/items")
 def save_bag_item(item: BagSelection, request: Request, response: Response):
-    new_token = None
-
-    with closing(connect()) as db, db:
-        db.execute("BEGIN IMMEDIATE")
-        fabric = db.execute(
-            "SELECT * FROM fabrics WHERE id = ?", (item.fabric_id,)
-        ).fetchone()
-        if fabric is None:
-            raise HTTPException(404, "Fabric not found.")
-
-        quantity = validate_selection(item, fabric)
-        stock = Decimal(str(fabric["available_metres"]))
-
+    with write_transaction() as db:
+        fabric = fabric_by_id(db, item.fabric_id)
+        validate_selection(item, fabric)
         bag_id = current_bag_id(db, request)
         if bag_id is None:
-            new_token = secrets.token_urlsafe(32)
+            token = secrets.token_urlsafe(32)
             bag_id = db.execute(
-                "INSERT INTO buyer_bags (token_hash) VALUES (?)",
-                (digest(new_token),),
+                insert(BuyerBag).values(token_hash=digest(token))
             ).lastrowid
-
-        other_line = db.execute(
-            """
-            SELECT quantity_metres FROM buyer_bag_items
-            WHERE bag_id = ? AND fabric_id = ? AND fulfilment <> ?
-            """,
-            (bag_id, item.fabric_id, item.fulfilment),
-        ).fetchone()
-        if other_line and quantity + Decimal(str(other_line["quantity_metres"])) > stock:
-            raise HTTPException(422, "Your combined pickup and delivery quantity exceeds stock.")
-
+            response.set_cookie(
+                BAG_COOKIE,
+                token,
+                max_age=SESSION_SECONDS,
+                path="/api/bag",
+                httponly=True,
+                secure=True,
+                samesite="lax",
+            )
+        validate_other_line(
+            db, bag_id, fabric, item, BagItem.fulfilment != item.fulfilment
+        )
         db.execute(
-            """
-            INSERT INTO buyer_bag_items (bag_id, fabric_id, quantity_metres, fulfilment)
-            VALUES (?, ?, ?, ?)
-            ON CONFLICT (bag_id, fabric_id, fulfilment)
-            DO UPDATE SET quantity_metres = excluded.quantity_metres
-            """,
-            (bag_id, item.fabric_id, item.quantity_metres, item.fulfilment),
+            insert(lines)
+            .values(bag_id=bag_id, **item.model_dump())
+            .on_conflict_do_update(
+                index_elements=["bag_id", "fabric_id", "fulfilment"],
+                set_={"quantity_metres": item.quantity_metres},
+            )
         )
-
-    if new_token:
-        response.set_cookie(
-            key=BAG_COOKIE, value=new_token, httponly=True,
-            secure=True, samesite="lax", path="/api/bag",
-        )
-
-    subtotal = quantity * fabric["price_cents_per_metre"]
     return {
-        "fabric_id": item.fabric_id,
+        **item.model_dump(),
         "name": fabric["name"],
-        "quantity_metres": item.quantity_metres,
-        "fulfilment": item.fulfilment,
-        "subtotal_cents": int(subtotal.to_integral_value(rounding=ROUND_HALF_UP)),
+        "subtotal_cents": cents(item.quantity_metres, fabric["price_cents_per_metre"]),
     }
 
 
 def owned_line(db, line_id, request):
-    line = db.execute("SELECT * FROM buyer_bag_items WHERE id = ? AND bag_id = ?",
-                      (str(line_id), current_bag_id(db, request))).fetchone()
+    line = (
+        db.execute(
+            select(lines).where(
+                BagItem.id == line_id, BagItem.bag_id == current_bag_id(db, request)
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
     if line is None:
         raise HTTPException(404, "Bag item not found.")
     return line
@@ -132,143 +157,120 @@ def owned_line(db, line_id, request):
 
 @router.put("/items/{line_id}", status_code=204)
 def update_item(line_id: int, item: BagEdit, request: Request):
-    with closing(connect()) as db, db:
-        db.execute("BEGIN IMMEDIATE")
+    with write_transaction() as db:
         line = owned_line(db, line_id, request)
-        fabric = db.execute("SELECT * FROM fabrics WHERE id = ?", (line["fabric_id"],)).fetchone()
-        quantity = validate_selection(item, fabric)
-        other = db.execute("""
-            SELECT quantity_metres, fulfilment FROM buyer_bag_items
-            WHERE bag_id = ? AND fabric_id = ? AND id <> ?
-        """, (line["bag_id"], line["fabric_id"], line["id"])).fetchone()
-        if other:
-            if other["fulfilment"] == item.fulfilment:
-                raise HTTPException(409, "That option already has a bag line. Update that line first.")
-            if quantity + Decimal(str(other["quantity_metres"])) > Decimal(str(fabric["available_metres"])):
-                raise HTTPException(422, "Your combined quantity exceeds stock.")
-        db.execute("UPDATE buyer_bag_items SET quantity_metres = ?, fulfilment = ? WHERE id = ?",
-                   (item.quantity_metres, item.fulfilment, line["id"]))
+        fabric = fabric_by_id(db, line["fabric_id"])
+        validate_selection(item, fabric)
+        validate_other_line(db, line["bag_id"], fabric, item, BagItem.id != line_id)
+        db.execute(
+            update(lines).where(BagItem.id == line_id).values(**item.model_dump())
+        )
     return Response(status_code=204)
 
 
 @router.delete("/items/{line_id}", status_code=204)
 def remove_item(line_id: int, request: Request):
-    with closing(connect()) as db, db:
-        db.execute("BEGIN IMMEDIATE")
-        line = owned_line(db, line_id, request)
-        db.execute("DELETE FROM buyer_bag_items WHERE id = ?", (line["id"],))
+    with write_transaction() as db:
+        owned_line(db, line_id, request)
+        db.execute(delete(lines).where(BagItem.id == line_id))
     return Response(status_code=204)
+
+
+def quote_bag(db, bag_id):
+    statement = (
+        select(
+            BagItem.id.label("line_id"),
+            BagItem.fabric_id,
+            BagItem.quantity_metres,
+            BagItem.fulfilment,
+            Fabric.name,
+            Fabric.price_cents_per_metre,
+            Fabric.supplier_id,
+            Fabric.minimum_order_metres,
+            Fabric.available_metres,
+            Fabric.pickup,
+            Fabric.delivery_from_metres,
+            Fabric.delivery_fee_cents,
+            Supplier.name.label("supplier"),
+            Supplier.city,
+        )
+        .select_from(lines.join(fabrics).join(Supplier.__table__))
+        .where(BagItem.bag_id == bag_id)
+        .order_by(BagItem.id)
+    )
+    items = [dict(row) for row in db.execute(statement).mappings()]
+    fees = {}
+    for item in items:
+        item["subtotal_cents"] = cents(
+            item["quantity_metres"], item["price_cents_per_metre"]
+        )
+        item["shipping_cents"] = 0
+        if item["fulfilment"] == "delivery":
+            owner = item["supplier_id"]
+            if (
+                owner not in fees
+                or item["delivery_fee_cents"] > fees[owner]["delivery_fee_cents"]
+            ):
+                fees[owner] = item
+    for item in fees.values():
+        item["shipping_cents"] = item["delivery_fee_cents"]
+    subtotal = sum(i["subtotal_cents"] for i in items)
+    shipping = sum(i["shipping_cents"] for i in items)
+    return {
+        "items": items,
+        "subtotal_cents": subtotal,
+        "shipping_cents": shipping,
+        "total_cents": subtotal + shipping,
+    }
 
 
 @router.get("")
 def read_bag(request: Request, response: Response):
     response.headers["Cache-Control"] = "no-store"
+    with engine.connect() as db:
+        return quote_bag(db, current_bag_id(db, request))
 
-    with closing(connect()) as db:
-        rows = db.execute(
-            """
-            SELECT i.id AS line_id, i.fabric_id, i.quantity_metres, i.fulfilment,
-                   f.name, f.price_cents_per_metre, f.supplier_id,
-                   f.minimum_order_metres, f.available_metres,
-                   f.pickup, f.delivery_from_metres,
-                   s.name AS supplier, s.city
-            FROM buyer_bags AS b
-            JOIN buyer_bag_items AS i ON i.bag_id = b.id
-            JOIN fabrics AS f ON f.id = i.fabric_id
-            JOIN suppliers AS s ON s.id = f.supplier_id
-            WHERE b.id = ?
-            ORDER BY i.id
-            """,
-            (current_bag_id(db, request),),
-        ).fetchall()
 
-    items = []
-    for row in rows:
-        item = dict(row)
-        quantity = Decimal(str(item["quantity_metres"]))
-        subtotal = quantity * item["price_cents_per_metre"]
-        item["subtotal_cents"] = int(subtotal.to_integral_value(rounding=ROUND_HALF_UP))
-        items.append(item)
-
-    return {
-        "items": items,
-        "subtotal_cents": sum(item["subtotal_cents"] for item in items),
-    }
 @router.post("/checkout", status_code=201)
 def checkout_bag(request: Request):
-    with closing(connect()) as db, db:
-        db.execute("BEGIN IMMEDIATE")
-        bag_id = current_bag_id(db, request)
-        if bag_id is None:
+    with write_transaction() as db:
+        bag_id = current_buyer(db, request)["bag_id"]
+        quote = quote_bag(db, bag_id)
+        if not quote["items"]:
             raise HTTPException(409, "Your bag is empty.")
-
-        lines = db.execute(
-            """
-            SELECT fabric_id, quantity_metres, fulfilment
-            FROM buyer_bag_items
-            WHERE bag_id = ?
-            ORDER BY id
-            """,
-            (bag_id,),
-        ).fetchall()
-        if not lines:
-            raise HTTPException(409, "Your bag is empty.")
-
         reference = f"SW-{secrets.token_hex(8).upper()}"
         order_id = db.execute(
-            """
-            INSERT INTO orders (reference, buyer_bag_id, total_cents)
-            VALUES (?, ?, 0)
-            """,
-            (reference, bag_id),
-        ).lastrowid
-
-        total_cents = 0
-        for line in lines:
-            fabric = db.execute(
-                "SELECT * FROM fabrics WHERE id = ?",
-                (line["fabric_id"],),
-            ).fetchone()
-            if fabric is None:
-                raise HTTPException(409, "A fabric in your bag is no longer available.")
-
-            selection = BagEdit(
-                quantity_metres=line["quantity_metres"],
-                fulfilment=line["fulfilment"],
+            insert(Order).values(
+                reference=reference,
+                buyer_bag_id=bag_id,
+                total_cents=quote["total_cents"],
             )
-            quantity = validate_selection(selection, fabric)
-            subtotal_cents = int(
-                (quantity * fabric["price_cents_per_metre"])
-                .to_integral_value(rounding=ROUND_HALF_UP)
+        ).lastrowid
+        for line in quote["items"]:
+            fabric = fabric_by_id(db, line["fabric_id"])
+            quantity = validate_selection(BagEdit.model_validate(line), fabric)
+            db.execute(
+                insert(OrderItem).values(
+                    order_id=order_id,
+                    fabric_id=fabric["id"],
+                    supplier_id=fabric["supplier_id"],
+                    fabric_name=fabric["name"],
+                    quantity_metres=float(quantity),
+                    price_cents_per_metre=fabric["price_cents_per_metre"],
+                    subtotal_cents=line["subtotal_cents"],
+                    delivery_fee_cents=line["shipping_cents"],
+                    fulfilment=line["fulfilment"],
+                )
             )
             remaining = Decimal(str(fabric["available_metres"])) - quantity
-
             db.execute(
-                """
-                INSERT INTO order_items (
-                    order_id, fabric_id, supplier_id, fabric_name, quantity_metres,
-                    price_cents_per_metre, subtotal_cents, fulfilment
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    order_id, fabric["id"], fabric["supplier_id"], fabric["name"],
-                    line["quantity_metres"], fabric["price_cents_per_metre"],
-                    subtotal_cents, line["fulfilment"],
-                ),
+                update(fabrics)
+                .where(Fabric.id == fabric["id"])
+                .values(available_metres=float(remaining))
             )
-            db.execute(
-                "UPDATE fabrics SET available_metres = ? WHERE id = ?",
-                (float(remaining), fabric["id"]),
-            )
-            total_cents += subtotal_cents
-
-        db.execute(
-            "UPDATE orders SET total_cents = ? WHERE id = ?",
-            (total_cents, order_id),
-        )
-        db.execute("DELETE FROM buyer_bag_items WHERE bag_id = ?", (bag_id,))
-
-        in_buyer_history = db.execute(
-            "SELECT EXISTS(SELECT 1 FROM buyers WHERE bag_id = ?)", (bag_id,)
-        ).fetchone()[0]
-    return {"reference": reference, "total_cents": total_cents, "in_buyer_history": bool(in_buyer_history)}
+        db.execute(delete(lines).where(BagItem.bag_id == bag_id))
+    return {
+        "reference": reference,
+        "total_cents": quote["total_cents"],
+        "in_buyer_history": True,
+    }
