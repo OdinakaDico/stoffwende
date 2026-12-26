@@ -19,6 +19,7 @@
   <a href="buyer_marketplace.html?view=buyer" class="brand" aria-label="Stoffwende marketplace" data-visible-roles="buyer"><span class="brand-mark" aria-hidden="true">s<span>w</span></span>stoffwende<span class="brand-dot">.</span></a>
     <nav class="header-actions flex-wrap" aria-label="Account navigation" data-visible-roles="buyer">
       <a class="login-button" href="buyer_orders.html">My orders</a>
+        <a class="login-button" href="buyer_bookmarks.html">Saved fabrics</a>
       <a class="login-button" href="buyer_account.html">My account</a>
       <a class="login-button" href="buyer_marketplace.html?view=buyer" aria-current="page">Home</a>
       <a class="bag-button" href="buyer_bag.html" aria-label="Open bag"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M5 7h14l1 14H4L5 7Z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg><span class="bag-label">Bag</span><span class="count">0</span></a>
@@ -143,5 +144,19 @@
 </dialog>
 
 <dialog class="info-dialog" id="planner-help-dialog" aria-labelledby="planner-help-title" data-buyer-only=""><div class="dialog-header"><h2 id="planner-help-title">Plan my purchase</h2><button class="close-button" type="button" data-close-dialog aria-label="Close help">×</button></div><div class="dialog-body"><p>Enter the metres you need and choose pickup or delivery. Each card estimates the nearest valid quantity that meets the supplier’s order increments and delivery minimum.</p><p>Tick Compare on up to three fabrics to see quantities, fabric prices and delivery costs side by side.</p></div></dialog>
-<dialog class="compare-dialog" id="compare-dialog" aria-labelledby="compare-title" data-buyer-only=""><div class="dialog-header"><h2 id="compare-title">Make a fair comparison.</h2><button class="close-button" type="button" data-close-dialog aria-label="Close comparison">×</button></div><div class="dialog-body"><div class="overflow-x-auto"><table class="comparison-table" id="comparison-table"><thead><tr><th>Fabric</th><th>Quantity</th><th>Fabric cost</th><th>Delivery</th><th>Total</th></tr></thead><tbody></tbody></table></div><p class="hint">These are separate purchase estimates. Pickup travel costs are not included.</p></div></dialog>
+<dialog class="compare-dialog" id="compare-dialog" aria-labelledby="compare-title" aria-describedby="compare-description" data-buyer-only>
+  <div class="dialog-header"><div><p class="eyebrow">SAME TARGET. CLEAR TOTALS.</p><h2 id="compare-title">Make a fair comparison.</h2></div><button class="close-button" type="button" data-close-dialog aria-label="Close comparison">×</button></div>
+  <div class="dialog-body">
+    <div class="comparison-controls">
+      <label for="compare-target-quantity">Target quantity <input id="compare-target-quantity" type="number" min="0.5" step="0.5" value="5" required aria-describedby="compare-description"><span>m</span></label>
+      <label for="compare-plan-method">Get it by <select id="compare-plan-method"><option value="pickup">Factory pickup</option><option value="delivery">Seller delivery</option></select></label>
+    </div>
+    <p class="hint" id="compare-description">Each total uses the nearest valid order at or above your target. These totals compare separate purchases; they are not added together.</p>
+    <p class="hint" id="compare-empty" hidden>Select at least two fabrics in the marketplace to compare them here.</p>
+    <div class="comparison-scroll" role="region" aria-label="Fabric comparison" tabindex="0">
+      <table class="comparison-table" id="comparison-table"><caption class="sr-only">Your shortlisted fabrics, order quantities and estimated purchase totals</caption><thead><tr><th scope="col">Your shortlist</th></tr></thead><tbody></tbody></table>
+    </div>
+    <p class="hint comparison-footnote">All prices include VAT. Delivery estimates use each supplier’s listed fee. Pickup travel costs are not included.</p>
+  </div>
+</dialog>
 <div data-listing-dialogs></div><script type="application/json" id="fabric-listings-data">[]</script><script type="application/json" id="page-data">{}</script></body></html>
