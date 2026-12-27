@@ -9,7 +9,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: et up Python
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -35,6 +35,15 @@ jobs:
         run: |
           curl --fail --silent 'http://localhost:8000/api/fabrics?city=Augsburg' |
             python -c "import json,sys; rows=json.load(sys.stdin); assert [r['name'] for r in rows] == ['Soft camel coating']"
+
+      - name: Validate the Codespaces Compose configuration
+        run: docker compose -f compose.yaml -f .devcontainer/compose.yaml config --quiet
+
+      - name: Exercise supplier publication and buyer checkout in Chromium
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          python tests/browser_checkout.py
 
       - name: Stop the development stack
         if: always()

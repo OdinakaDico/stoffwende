@@ -108,7 +108,26 @@
   function makeOrderModal(order,id){
     const dialog=node(orderModal);dialog.id=id;const heading=dialog.querySelector('h2');heading.id=`${id}-title`;dialog.setAttribute('aria-labelledby',heading.id);
     fill(dialog,{number:order.number,description:[order.dateLabel,methodName(order.fulfilment),order.statusLabel||label(order.status)].filter(Boolean).join(" · "),total:money(order.total)});
-    for(const item of order.items){const line=node('<div class="review-line"><span data-field="description"></span><span data-field="subtotal"></span></div>');fill(line,{description:[item.name,metres(item.quantity),item.fulfilment && methodName(item.fulfilment)].filter(Boolean).join(" · "),subtotal:money(item.subtotal)});dialog.querySelector('[data-order-items]').append(line);}
+    for (const item of order.items) {
+      const line=node('<div class="review-line"><span data-field="description"></span><span data-field="subtotal"></span></div>');
+      fill(line, {
+        description: [item.name, metres(item.quantity), item.fulfilment && methodName(item.fulfilment), item.statusLabel].filter(Boolean).join(" · "),
+        subtotal: money(item.subtotal),
+      });
+      if (supplier && item.status === "confirmed") {
+        const pickup = item.fulfilment === "pickup";
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "secondary";
+        button.textContent = pickup ? "Mark ready for pickup" : "Mark dispatched";
+        button.dataset.updateFulfilment = pickup ? "ready_for_pickup" : "dispatched";
+        button.dataset.lineId = item.lineId;
+        const feedback = document.createElement("span");
+        feedback.setAttribute("role", "status");
+        line.append(button, feedback);
+      }
+      dialog.querySelector("[data-order-items]").append(line);
+    }
     for(const [key,description] of [['subtotal','Fabric subtotal'],['shipping','Delivery'],['paid','Paid'],['balance','Balance at collection']]){
       if(order[key]==null)continue;const line=node('<div class="review-line"><span data-field="description"></span><span data-field="amount"></span></div>');fill(line,{description,amount:money(order[key])});dialog.querySelector('[data-order-summary]').append(line);
     }

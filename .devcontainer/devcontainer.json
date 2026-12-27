@@ -1,6 +1,6 @@
 {
   "name": "StoffWende",
-  "dockerComposeFile": "../compose.yaml",
+  "dockerComposeFile": ["../compose.yaml", "compose.yaml"],
   "service": "api",
   "workspaceFolder": "/workspaces/stoffwende",
   "remoteUser": "vscode",

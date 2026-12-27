@@ -6,7 +6,8 @@ async function loadCatalogue() {
   };
 
   try {
-    const response = await fetch("/api/fabrics");
+    const workspace = document.body.dataset.page === "supplier-workspace";
+    const response = await fetch(workspace ? "/api/suppliers/fabrics" : "/api/fabrics", {cache: "no-store"});
     if (!response.ok) {
       throw new Error(`Catalogue request failed: ${response.status}`);
     }
@@ -18,7 +19,7 @@ async function loadCatalogue() {
       name: fabric.name,
       type: fabric.fabric_type,
       colour: fabric.colour,
-      imageUrl: fabric.image_url ?? null,
+      imageUrl: fabric.has_photo ? `/api/fabrics/${fabric.id}/photo` : fabric.image_url ?? null,
       description: fabric.description ?? '',
       highlight: fabric.highlight ?? '',
       weightGsm: fabric.weight_gsm ?? null,
@@ -27,7 +28,7 @@ async function loadCatalogue() {
       supplierId: fabric.supplier_id,
       supplierName: fabric.supplier,
       city: fabric.city,
-      region: regionsByCity[fabric.city] ?? "Region unspecified",
+      region: fabric.region || regionsByCity[fabric.city] || "Region unspecified",
       price: fabric.price_cents_per_metre / 100,
       stock: fabric.available_metres,
       minimum: fabric.minimum_order_metres,
@@ -36,7 +37,7 @@ async function loadCatalogue() {
       delivery: fabric.delivery_from_metres !== null,
       deliveryMinimum: fabric.delivery_from_metres,
       step: 1,
-      shipping: 0,
+      shipping: fabric.delivery_fee_cents / 100,
     }));
 
     window.StoffwendeListings.render(listings);
@@ -49,4 +50,4 @@ async function loadCatalogue() {
   }
 }
 
-loadCatalogue();
+window.addEventListener("pageshow", loadCatalogue);

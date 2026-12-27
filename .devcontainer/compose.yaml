@@ -1,0 +1,5 @@
+services:
+  api:
+    environment:
+      STOFFWENDE_DB: /workspaces/stoffwende/.stoffwende-data/catalogue.sqlite3
+      STOFFWENDE_LEGACY_DB: /data/catalogue.sqlite3

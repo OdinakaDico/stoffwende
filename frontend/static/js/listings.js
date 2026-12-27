@@ -51,6 +51,12 @@
       </div>
     </dialog>`);
 
+  const workspaceTemplate = template(`
+    <article class="product-card workspace-card" tabindex="0" role="button" aria-haspopup="dialog" data-open-dialog>
+      <div class="product-visual swatch" data-workspace-image><span class="workspace-card-hint">View & edit</span></div>
+      <div class="product-body"><div class="workspace-card-heading"><p class="product-eyebrow" data-text="type"></p><span class="listing-status" data-text="status"></span></div><h3 class="product-title" data-text="name"></h3><p class="composition" data-text="composition"></p><div class="price-row"><span class="price"><span data-text="price"></span><span class="per-metre"> / m</span></span><span class="available" data-text="stock"></span></div><div class="product-meta"><span>Min. order <strong data-text="minimum"></strong></span><span data-text="width"></span></div><p class="workspace-card-region" data-text="region"></p></div>
+    </article>`);
+
   function template(markup) {
     const node = document.createElement('template');
     node.innerHTML = markup.trim(); // Static component markup only; values use textContent below.
@@ -241,7 +247,7 @@
     if (!Array.isArray(input)) throw new TypeError('Pass an array of saved listings to StoffwendeListings.render().');
     const values=input.map(normalise), ids=new Set();
     values.forEach(value=>{if(ids.has(value.id))throw new TypeError(`Duplicate listing id: ${value.id}`);ids.add(value.id);});
-    const supplierId=new URLSearchParams(location.search).get('supplier_id')||grid.dataset.supplierId;
+    const supplierId = workspace ? null : new URLSearchParams(location.search).get('supplier_id') || grid.dataset.supplierId;
     const visible=values.filter(value=>(workspace||value.status==='published')&&(!supplierId||value.supplierId===supplierId));
     // Build first so invalid data leaves the currently rendered view intact.
     const cards=document.createDocumentFragment(),details=document.createDocumentFragment();generation++;

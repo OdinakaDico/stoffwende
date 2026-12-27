@@ -34,8 +34,12 @@ Open http://127.0.0.1:8000/docs to try the API. Seeding is optional and adds the
 
 Run tests with python -m unittest discover -s tests -v.
 
-## Next implementation milestones
+## Accounts, storage and orders
 
-1. Buyer and supplier accounts, supplier profile and authenticated listing management.
-2. Bag with metre quantities, pickup or delivery eligibility, and an order estimate.
-3. Order confirmation with atomic stock reservation, buyer order history and supplier dispatch updates.
+Buyer and supplier sessions last seven days. Both roles can use separate tabs in the same browser. Signing out ends the session for that role. A guest can fill a bag and then sign in or register at checkout to keep shopping with those selections.
+
+The supplier workspace lists that supplier’s fabrics, including sold-out stock. Publication opens the supplier marketplace. A listing can include a region, description and one JPEG, PNG or WebP photo up to 3 MiB. Pickup is free. Delivery is charged once per supplier in each order. If selected listings from one supplier specify different delivery fees, the highest applies. Checkout saves the charged fee alongside the order items.
+
+Codespaces stores SQLite in the ignored workspace directory `.stoffwende-data/`. On first startup with this configuration, an existing database in the mounted legacy volume is copied into the workspace if available. Reopening or rebuilding the same Codespace reuses the workspace database. Each new Codespace has its own data. Deleting a Codespace deletes its workspace.
+
+Application queries use the SQLAlchemy mappings in `backend/models.py`. Session handling lives in `backend/auth.py`, application settings in `backend/config.py`. Versioned SQL migrations and development seed data are explicit and remain separate from application queries.
