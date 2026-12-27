@@ -1012,7 +1012,7 @@ dialog::backdrop {
 }
 
 .detail-dialog {
-  @apply [max-width:820px];
+  @apply [max-width:980px];
   @apply [width:94vw];
 }
 
@@ -1023,7 +1023,7 @@ dialog::backdrop {
 }
 
 .detail-swatch {
-  @apply [height:270px];
+  @apply [height:300px];
   @apply [border-radius:4px];
   @apply flex;
   @apply [align-items:end];
@@ -1341,44 +1341,63 @@ dialog::backdrop {
 }
 
 .compare-dialog {
-  @apply [width:min(900px,96vw)];
-  @apply [max-width:900px];
+  @apply [width:min(1020px,96vw)] [max-width:1020px] [overscroll-behavior:contain];
 }
 
+.compare-dialog .dialog-header {
+  @apply sticky top-0 z-[1] bg-cream;
+}
+
+.comparison-controls {
+  @apply flex flex-wrap items-center gap-x-[18px] gap-y-[12px] mb-[20px] text-[11px];
+}
+
+.comparison-controls label {
+  @apply flex items-center gap-[9px];
+}
+
+.comparison-controls input, .comparison-controls select {
+  @apply h-[34px] rounded-[2px] border border-line bg-paper text-ink px-[9px] [font:inherit];
+}
+
+.comparison-controls input { @apply w-[78px]; }
+.comparison-controls select { @apply max-w-[170px]; }
+.comparison-scroll { @apply overflow-x-auto mt-[16px]; }
+
 .comparison-table {
-  @apply w-full;
-  @apply [border-collapse:collapse];
-  @apply text-left;
-  @apply [min-width:500px];
+  @apply w-full table-fixed border-collapse text-left;
+  min-width: calc(112px + var(--comparison-count, 2) * 210px);
 }
 
 .comparison-table th, .comparison-table td {
-  @apply [padding:12px];
-  @apply [border-bottom:1px_solid_var(--line)];
-  @apply [font-size:11px];
-  @apply [vertical-align:top];
-  @apply [line-height:1.5];
+  @apply px-[12px] py-[12px] border-b border-line align-top text-[11px] leading-[1.5] [overflow-wrap:anywhere];
 }
 
-.comparison-table thead th {
-  @apply [font:20px_var(--serif)];
-  @apply font-normal;
-  @apply [min-width:165px];
+.comparison-table th { @apply font-normal; }
+.comparison-table th:first-child { @apply w-[112px] text-muted; }
+.comparison-table thead th { @apply pt-[10px]; }
+.comparison-table thead th:first-child { @apply text-[11px]; }
+.comparison-table thead h3 {
+  @apply [font-family:var(--serif)] text-[20px] font-normal leading-[1.25] mt-[13px] mb-0;
 }
 
-.comparison-table th:first-child {
-  @apply [font:10px_var(--sans)];
-  @apply font-medium;
-  @apply [color:#7c8671];
-  @apply [min-width:100px];
-  @apply [width:100px];
+.comparison-swatch {
+  @apply relative block overflow-hidden h-[76px] w-full rounded-[3px] bg-sage;
+}
+
+.comparison-swatch .listing-photo { @apply absolute inset-0 w-full h-full object-cover; }
+.comparison-table small { @apply block mt-[4px] text-[10px]; }
+.comparison-unavailable { @apply text-accent; }
+.comparison-total td { @apply bg-[#eef2e7] text-[23px] leading-[1.3] [font-variant-numeric:tabular-nums]; }
+.comparison-table .comparison-actions th { @apply text-transparent; }
+.comparison-footnote { @apply mt-[18px] mb-0; }
+
+.comparison-table .primary:disabled {
+  @apply opacity-50 cursor-not-allowed;
 }
 
 .comparison-table .primary {
-  @apply [font-size:10px];
-  @apply [padding:9px];
-  @apply [gap:8px];
-  @apply w-full;
+  @apply text-[11px] py-[12px] px-[9px] gap-[8px] w-full;
 }
 
 .seller-form {
@@ -3878,4 +3897,23 @@ body[data-role="supplier"] .card-bottom { justify-content: flex-end; }
   .listing-editor-body { @apply p-[16px]; }
   .listing-editor-actions { @apply py-[12px] px-[16px]; }
   .listing-editor-body input, .listing-editor-body select, .listing-editor-body textarea { @apply text-[16px]; }
+}
+
+/* Shared fabric cards retain View fabric; bookmarks are a separate buyer action. */
+.product-card:not(.workspace-card) { @apply flex flex-col; }
+.product-card:not(.workspace-card) .product-body { @apply flex-1; }
+.card-bottom { @apply flex-wrap gap-[8px]; }
+.card-actions { @apply inline-flex items-center gap-[12px] ml-auto; }
+.bookmark-button {
+  @apply inline-flex items-center justify-center w-[30px] h-[30px] shrink-0 rounded-[3px] p-[5px] text-green hover:bg-sage;
+}
+.bookmark-button svg { @apply w-[18px] h-[18px]; }
+.bookmark-button[aria-pressed="true"] svg { @apply [fill:var(--green)] [stroke:var(--green)]; }
+.seller-location { @apply flex-wrap; }
+.seller-location svg { @apply shrink-0; }
+.seller-location a { @apply underline underline-offset-2; }
+.product-visual .fabric-info { @apply z-[1]; }
+.saved-fabrics-main { @apply [max-width:1180px]; }
+@media (max-width:650px) {
+  .card-actions { @apply gap-[6px]; }
 }

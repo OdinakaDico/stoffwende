@@ -11,8 +11,28 @@
   const savedFilter = root?.querySelector('[data-saved-filter]');
   const savedOnly = root?.querySelector('#saved-only');
   const bookmarkStatus = root?.querySelector('[data-bookmark-status]');
+  const bookmarksPage = root?.hasAttribute('data-bookmarks-page');
+  const bookmarksLoading = root?.querySelector('[data-bookmarks-loading]');
   let savedIds = null;
   let sessionVersion = 0;
+
+  function resetSavedComparison() {
+    if (!bookmarksPage) return;
+    selected.clear();
+    root.querySelectorAll('[data-compare-card]').forEach(input => { input.checked = false; });
+    document.getElementById('compare-dialog')?.close();
+  }
+
+  window.addEventListener('pagehide', () => {
+    if (!savedFilter) return;
+    sessionVersion++;
+    savedIds = null;
+    savedOnly.checked = !!bookmarksPage;
+    savedFilter.hidden = true;
+    bookmarkStatus.textContent = '';
+    resetSavedComparison();
+    render();
+  });
 
   function showBookmark(card) {
     if (!savedFilter) return;
@@ -24,12 +44,15 @@
     if (!button) {
       button = document.createElement('button');
       button.type = 'button';
-      button.className = 'details-link';
+      button.className = 'bookmark-button';
       button.dataset.bookmark = '';
-      card.querySelector('.card-bottom').prepend(button);
+      button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-6-4-6 4z"></path></svg>';
+      (card.querySelector('.card-actions') || card.querySelector('.card-bottom')).prepend(button);
     }
     const saved = savedIds.has(Number(card.dataset.fabricId));
-    button.textContent = saved ? 'Saved' : 'Save fabric';
+    const description = saved ? `Remove ${card.dataset.name} from saved fabrics` : `Save ${card.dataset.name}`;
+    button.setAttribute('aria-label', description);
+    button.title = saved ? 'Remove bookmark' : 'Bookmark this fabric';
     button.setAttribute('aria-pressed', String(saved));
   }
 
@@ -37,8 +60,11 @@
     if (!savedFilter) return;
     const version = ++sessionVersion;
     savedIds = null;
-    savedOnly.checked = false;
+    savedOnly.checked = !!bookmarksPage;
     savedFilter.hidden = true;
+    bookmarkStatus.textContent = '';
+    resetSavedComparison();
+    if (bookmarksLoading) bookmarksLoading.hidden = !event.detail.signedIn;
     render();
     if (!event.detail.signedIn) return;
     try {
@@ -47,10 +73,12 @@
       const ids = await response.json();
       if (version !== sessionVersion) return;
       savedIds = new Set(ids);
-      savedFilter.hidden = false;
+      savedFilter.hidden = !!bookmarksPage;
       render();
     } catch {
       bookmarkStatus.textContent = 'Could not load saved fabrics. Refresh to try again.';
+    } finally {
+      if (bookmarksLoading && version === sessionVersion) bookmarksLoading.hidden = true;
     }
   });
 
@@ -67,6 +95,12 @@
       if (version !== sessionVersion) return;
       if (removing) savedIds.delete(id);
       else savedIds.add(id);
+      if (removing && bookmarksPage) {
+        const card = button.closest('[data-fabric-card]');
+        selected.delete(card);
+        const compareInput = card.querySelector('[data-compare-card]');
+        if (compareInput) compareInput.checked = false;
+      }
       bookmarkStatus.textContent = removing ? 'Fabric removed from saved fabrics.' : 'Fabric saved.';
       render();
     } catch {
@@ -75,20 +109,105 @@
       button.disabled = false;
     }
   });
-  const target = () => Number(document.getElementById('target-quantity')?.value || 5);
+    const target = () => Number(document.getElementById('target-quantity')?.value || 5);
   const method = () => document.getElementById('plan-method')?.value || 'pickup';
   function estimate(card) { const f=read(card), q=P.suggestedQuantity(f,target(),method()); return {...P.quote(f,q,method()),quantity:q}; }
+  const comparisonDialog = document.getElementById('compare-dialog');
+  const comparisonQuantity = document.getElementById('compare-target-quantity');
+  const comparisonMethod = document.getElementById('compare-plan-method');
+
+  function chooseFabric(card, button, event) {
+    if (comparisonQuantity && !comparisonQuantity.reportValidity()) {
+      event.stopPropagation();
+      return;
+    }
+    const quote = estimate(card);
+    const form = document.getElementById(button.dataset.openDialog)?.querySelector('[data-purchase-form]');
+    const option = form?.querySelector(`[name="fulfilment"][value="${method()}"]`);
+    if (!quote.ok || !form || !option) {
+      event.stopPropagation();
+      return;
+    }
+    // Reuse the existing fabric dialog and its API-backed Add to bag form.
+    form.elements.quantity.value = String(quote.quantity);
+    option.checked = true;
+    form.dispatchEvent(new Event('change', {bubbles: true}));
+  }
+
   function compare() {
     const tray=document.getElementById('compare-tray'); if(!tray)return;
     tray.hidden=!planning||selected.size===0;
     document.getElementById('compare-count').textContent=`${selected.size} fabrics selected`;
     document.getElementById('compare-open').disabled=selected.size<2;
-    const tbody=document.querySelector('#comparison-table tbody'); tbody.replaceChildren();
-    selected.forEach(card=>{
-      const q=estimate(card),row=document.createElement('tr');
-      for(const value of [card.dataset.name,`${q.quantity} m`,q.ok?P.euro(q.subtotal):'Unavailable',q.ok?P.euro(q.shipping):'—',q.ok?P.euro(q.total):'—']){const cell=document.createElement('td');cell.textContent=value;row.append(cell);}tbody.append(row);
+    const table=document.getElementById('comparison-table'); if(!table)return;
+    if (comparisonQuantity && document.activeElement !== comparisonQuantity) comparisonQuantity.value=String(target());
+    if (comparisonMethod) comparisonMethod.value=method();
+    const empty=document.getElementById('compare-empty'); if(empty)empty.hidden=selected.size>=2;
+    table.hidden=selected.size===0;
+    table.style.setProperty('--comparison-count', String(selected.size));
+    const header=table.querySelector('thead tr');header.replaceChildren();
+    const corner=document.createElement('th');corner.scope='col';corner.textContent='Your shortlist';header.append(corner);
+    const entries=[...selected].map(card=>({card,fabric:read(card),quote:estimate(card)}));
+    entries.forEach(({card})=>{
+      const cell=document.createElement('th');cell.scope='col';
+      const visual=card.querySelector('.product-visual');
+      const swatch=document.createElement('div');swatch.className='comparison-swatch';swatch.setAttribute('aria-hidden','true');
+      if(visual){
+        visual.classList.forEach(name=>{if(name!=='product-visual')swatch.classList.add(name);});
+        const photo=visual.querySelector('.listing-photo');if(photo)swatch.append(photo.cloneNode(true));
+      }
+      const title=document.createElement('h3');title.textContent=card.dataset.name;
+      cell.append(swatch,title);header.append(cell);
     });
+    const tbody=table.querySelector('tbody');tbody.replaceChildren();
+    function row(label, populate, className='') {
+      const tr=document.createElement('tr');tr.className=className;
+      const heading=document.createElement('th');heading.scope='row';heading.textContent=label;tr.append(heading);
+      entries.forEach(entry=>{const cell=document.createElement('td');populate(cell,entry);tr.append(cell);});
+      tbody.append(tr);
+    }
+    row('Price per metre',(cell,{fabric})=>{cell.textContent=P.euro(fabric.price);});
+    row('Seller minimum',(cell,{fabric})=>{
+      cell.textContent=P.metres(fabric.min);
+      const increment=document.createElement('small');increment.textContent=`Steps of ${P.metres(fabric.step)}`;cell.append(increment);
+    });
+    row('Available',(cell,{fabric})=>{cell.textContent=P.metres(fabric.stock);});
+    row('Your actual order',(cell,{quote})=>{
+      cell.textContent=P.metres(quote.quantity);
+      if(!quote.ok){const error=document.createElement('small');error.className='comparison-unavailable';error.textContent=quote.error;cell.append(error);}
+    });
+    row('Fabric subtotal',(cell,{quote})=>{cell.textContent=quote.ok?P.euro(quote.subtotal):'Unavailable';});
+    row(method()==='pickup'?'Pickup':'Seller delivery',(cell,{card,quote})=>{
+      if(!quote.ok){cell.textContent='Unavailable';return;}
+      const fee=quote.shipping===0?'Free':P.euro(quote.shipping);
+      const city=card.querySelector('.seller-location [data-text="city"]')?.textContent.replace(/^\s*·\s*/, '').trim();
+      cell.textContent=method()==='pickup'&&city?`${fee} · ${city}`:fee;
+    });
+    row('Total incl. VAT',(cell,{quote})=>{cell.textContent=quote.ok?P.euro(quote.total):'Unavailable';},'comparison-total');
+    row('Choose fabric',(cell,{card,quote})=>{
+      const button=document.createElement('button');button.type='button';button.className='primary';
+      button.textContent='Choose this fabric ↗';button.setAttribute('aria-label',`Choose ${card.dataset.name}`);
+      const detailId=card.querySelector('[data-open-dialog]')?.dataset.openDialog;
+      button.disabled=!quote.ok||!detailId;
+      if(detailId)button.dataset.openDialog=detailId;
+      button.addEventListener('click',event=>chooseFabric(card,button,event));cell.append(button);
+    },'comparison-actions');
   }
+
+  comparisonQuantity?.addEventListener('input',()=>{
+    if(!comparisonQuantity.validity.valid)return;
+    document.getElementById('target-quantity').value=comparisonQuantity.value;
+    render();
+  });
+  comparisonMethod?.addEventListener('change',()=>{
+    document.getElementById('plan-method').value=comparisonMethod.value;
+    render();
+  });
+  // Closing the modal restores a valid display value if an edit was unfinished.
+  comparisonDialog?.addEventListener('close',()=>{
+    if(comparisonQuantity)comparisonQuantity.value=String(target());
+  });
+
   function render() {
     if(!root)return;
     const search=(root.querySelector('#search')?.value||'').toLocaleLowerCase().trim();
@@ -103,14 +222,14 @@
     cards.forEach(card=>{
       const f=read(card);
       showBookmark(card);
-      card.hidden=!( (!savedOnly?.checked || savedIds?.has(Number(card.dataset.fabricId))) && card.dataset.search.toLocaleLowerCase().includes(search)&&(!types.length||types.includes(card.dataset.type))&&(!regions.length||regions.includes(card.dataset.region))&&f.price<=price&&(!small||f.min<=5)&&(fulfilment==='any'||f[fulfilment]));
+      card.hidden=!( (!(bookmarksPage || savedOnly?.checked) || savedIds?.has(Number(card.dataset.fabricId))) && card.dataset.search.toLocaleLowerCase().includes(search)&&(!types.length||types.includes(card.dataset.type))&&(!regions.length||regions.includes(card.dataset.region))&&f.price<=price&&(!small||f.min<=5)&&(fulfilment==='any'||f[fulfilment]));
       if(!card.hidden)count++;
       if(planning){const q=estimate(card);card.querySelector('[data-card-quantity]').textContent=`${q.quantity} m · ${method()}`;card.querySelector('[data-card-total]').textContent=q.ok?P.euro(q.total)+' total':'Unavailable';}
     });
     const sorted=[...cards].sort((a,b)=>sort==='price'?read(a).price-read(b).price:sort==='minimum'?read(a).min-read(b).min:sort==='stock'?read(b).stock-read(a).stock:sort==='total'?(estimate(a).ok?estimate(a).total:Infinity)-(estimate(b).ok?estimate(b).total:Infinity):cards.indexOf(a)-cards.indexOf(b));
     sorted.forEach(c=>document.getElementById('products').append(c));
-    document.getElementById('results-count').textContent=supplierView?`${count} listing${count===1?'':'s'}`:`${count} fabric${count===1?'':'s'} with a future`;
-    document.getElementById('no-results').hidden=cards.length===0||count>0;
+    document.getElementById('results-count').textContent=bookmarksPage?`${count} saved fabric${count===1?'':'s'}`:supplierView?`${count} listing${count===1?'':'s'}`:`${count} fabric${count===1?'':'s'} with a future`;
+    document.getElementById('no-results').hidden=cards.length===0||count>0||(bookmarksPage && savedIds===null);
     compare();
   }
   function syncPriceRange() {
@@ -124,7 +243,7 @@
   }
   function reset() {
     root.querySelector('#search').value='';
-    root.querySelectorAll('input[type="checkbox"]').forEach(i=>{i.checked=i.id==='all-regions';});
+    root.querySelectorAll('input[type="checkbox"]').forEach(i=>{i.checked=i.id==='all-regions'||(bookmarksPage&&i.id==='saved-only');});
     const price=root.querySelector('#max-price');if(price)price.value=price.max;
     const any=root.querySelector('[name="fulfilment_filter"][value="any"]');if(any)any.checked=true;
     const sort=root.querySelector('#sort');if(sort)sort.value='featured';

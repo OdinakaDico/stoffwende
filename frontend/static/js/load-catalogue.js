@@ -18,6 +18,12 @@ async function loadCatalogue() {
       id: fabric.id,
       name: fabric.name,
       type: fabric.fabric_type,
+      colour: fabric.colour,
+      imageUrl: fabric.has_photo ? `/api/fabrics/${fabric.id}/photo` : fabric.image_url ?? null,
+      description: fabric.description ?? '',
+      highlight: fabric.highlight ?? '',
+      weightGsm: fabric.weight_gsm ?? null,
+      bestFor: fabric.best_for ?? '',
       composition: fabric.composition,
       supplierId: fabric.supplier_id,
       supplierName: fabric.supplier,
@@ -32,8 +38,6 @@ async function loadCatalogue() {
       deliveryMinimum: fabric.delivery_from_metres,
       step: 1,
       shipping: fabric.delivery_fee_cents / 100,
-      description: fabric.description,
-      imageUrl: fabric.has_photo ? "/api/fabrics/" + fabric.id + "/photo" : null,
     }));
 
     window.StoffwendeListings.render(listings);

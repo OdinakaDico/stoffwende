@@ -108,6 +108,19 @@ def test_marketplace(browser):
     expect(supplier.locator("[data-orders-status]")).to_have_text("Fulfilment updated.")
     buyer.goto("/shop/buyer_orders.html")
     expect(buyer.locator("main")).to_contain_text("Dispatched")
+    buyer.goto("/shop/buyer_marketplace.html")
+    card = buyer.locator(".product-card").filter(has_text=name)
+    card.get_by_role("button", name=f"Save {name}", exact=True).click()
+    expect(card.locator("[data-bookmark]")).to_have_attribute("aria-pressed", "true")
+    buyer.goto("/shop/buyer_bookmarks.html")
+    buyer.reload()
+    saved_card = buyer.locator(".product-card").filter(has_text=name)
+    expect(saved_card).to_be_visible()
+    saved_card.get_by_role("button", name="View fabric", exact=True).click()
+    expect(buyer.locator("dialog[open]")).to_contain_text("Handwoven cotton")
+    expect(buyer.locator("dialog[open] [data-detail-image] img")).to_have_attribute(
+        "src", saved_card.locator(".product-visual img").get_attribute("src")
+    )
     assert not errors, errors
     context.close()
 
