@@ -68,6 +68,8 @@ def fabric_by_id(db, fabric_id):
     )
     if fabric is None:
         raise HTTPException(404, "Fabric not found.")
+    if fabric["status"] == "paused":
+        raise HTTPException(409, "This listing is paused. Remove it from your bag to continue.")
     return fabric
 
 
@@ -266,7 +268,7 @@ def checkout_bag(request: Request):
             db.execute(
                 update(fabrics)
                 .where(Fabric.id == fabric["id"])
-                .values(available_metres=float(remaining))
+                .values(available_metres=float(remaining), revision=Fabric.revision + 1)
             )
         db.execute(delete(lines).where(BagItem.bag_id == bag_id))
     return {
