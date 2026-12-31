@@ -141,7 +141,7 @@ def api_home():
 
     return RedirectResponse("/shop/")
 
-class FabricCreate(BaseModel):
+class FabricTerms(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
         str_strip_whitespace=True,
@@ -153,7 +153,7 @@ class FabricCreate(BaseModel):
     colour: str = Field(min_length=1, max_length=80)
     composition: str = Field(min_length=1, max_length=200)
     price_cents_per_metre: int = Field(gt=0, le=2_147_483_647)
-    available_metres: float = Field(gt=0)
+    available_metres: float = Field(ge=0)
     minimum_order_metres: float = Field(gt=0)
     width_cm: float = Field(gt=0)
     pickup: bool
@@ -166,22 +166,25 @@ class FabricCreate(BaseModel):
 
     @model_validator(mode="after")
     def check_order_terms(self):
-        if self.minimum_order_metres > self.available_metres:
-            raise ValueError("The minimum order exceeds the available stock.")
-
         if self.delivery_from_metres is None:
             if self.delivery_fee_cents:
                 raise ValueError("A delivery fee requires seller delivery.")
             if not self.pickup:
                 raise ValueError("Offer pickup or enter a delivery minimum.")
-        elif not (
-            self.minimum_order_metres
-            <= self.delivery_from_metres
-            <= self.available_metres
-        ):
+        elif self.delivery_from_metres < self.minimum_order_metres:
             raise ValueError(
-                "The delivery minimum must be between the minimum order and available stock."
+                "The delivery minimum must be at least the minimum order."
             )
+        return self
+
+
+class FabricCreate(FabricTerms):
+    @model_validator(mode="after")
+    def check_opening_stock(self):
+        if self.minimum_order_metres > self.available_metres:
+            raise ValueError("The minimum order exceeds the available stock.")
+        if self.delivery_from_metres is not None and self.delivery_from_metres > self.available_metres:
+            raise ValueError("The delivery minimum exceeds the available stock.")
         return self
 
 
@@ -202,7 +205,7 @@ def publish_fabric(
         return dict(db.execute(fabric_details.where(fabrics.c.id == fabric_id)).mappings().one())
 
 
-class FabricEdit(FabricCreate):
+class FabricEdit(FabricTerms):
     revision: int = Field(ge=1)
 
 

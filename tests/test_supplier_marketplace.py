@@ -167,3 +167,11 @@ class SupplierMarketplaceTest(unittest.TestCase):
         buyer.post("/api/bag/checkout").raise_for_status()
         self.assertEqual(self.seller.put(url, json={**edit, "revision":4}).status_code, 409)
         self.assertEqual(buyer.get(f"/api/fabrics/{fabric_id}").json()["available_metres"], 7)
+
+        sold_out = {**edit, "revision": 5, "available_metres": 0}
+        self.seller.put(url, json=sold_out).raise_for_status()
+        self.assertEqual(buyer.get("/api/fabrics", params={"q": "Akwete"}).json(), [])
+        listing, = self.seller.get("/api/suppliers/fabrics").json()
+        self.assertEqual(listing["available_metres"], 0)
+        self.seller.put(url, json={**edit, "revision": listing["revision"]}).raise_for_status()
+        self.assertEqual(len(buyer.get("/api/fabrics", params={"q": "Akwete"}).json()), 1)
