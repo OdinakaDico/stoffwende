@@ -27,7 +27,7 @@ class MigrationAndBagTest(unittest.TestCase):
         prepare_demo()
         prepare_demo()
         with closing(connect()) as db:
-            self.assertEqual(db.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0], 6)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0], 7)
             self.assertEqual(db.execute("SELECT COUNT(*) FROM fabrics").fetchone()[0], 3)
             self.assertEqual(db.execute("SELECT email FROM supplier_accounts").fetchone()[0], 'supplier@example.com')
             self.assertEqual(db.execute("SELECT quantity_metres FROM buyer_bag_items").fetchone()[0], 6)
@@ -43,13 +43,14 @@ class MigrationAndBagTest(unittest.TestCase):
         (migrations / "004_order_fulfilment.sql").write_text((HERE / "migrations/004_order_fulfilment.sql").read_text())
         (migrations / "005_listing_details.sql").write_text((HERE / "migrations/005_listing_details.sql").read_text())
         (migrations / "006_listing_management.sql").write_text((HERE / "migrations/006_listing_management.sql").read_text())
-        (migrations / "007_test.sql").write_text("CREATE TABLE example(id INTEGER); INVALID SQL;")
+        (migrations / "007_supplier_profiles.sql").write_text((HERE / "migrations/007_supplier_profiles.sql").read_text())
+        (migrations / "008_test.sql").write_text("CREATE TABLE example(id INTEGER); INVALID SQL;")
         import sqlite3
         with patch("backend.database.HERE", directory), self.assertRaises(sqlite3.OperationalError):
             initialize()
         with closing(connect()) as db:
             self.assertIsNone(db.execute("SELECT name FROM sqlite_master WHERE name='example'").fetchone())
-            self.assertEqual(db.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0], 6)
+            self.assertEqual(db.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0], 7)
 
     def test_update_remove_and_ownership(self):
         prepare_demo()

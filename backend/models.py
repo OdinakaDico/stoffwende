@@ -154,3 +154,16 @@ class FabricPhoto(Base):
         Integer, ForeignKey("fabrics.id", ondelete="CASCADE"), primary_key=True
     )
     content: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class SupplierProfile(Base):
+    __tablename__ = "supplier_profiles"
+
+    supplier_id: Mapped[int] = mapped_column(ForeignKey("suppliers.id", ondelete="CASCADE"), primary_key=True)
+    bio: Mapped[str] = mapped_column(String, server_default="")
+    website: Mapped[str] = mapped_column(String, server_default="")
+    inquiry_email: Mapped[str] = mapped_column(String, server_default="")
+    phone: Mapped[str] = mapped_column(String, server_default="")
+    revision: Mapped[int] = mapped_column(Integer, server_default="0")
+    picture: Mapped[bytes | None] = mapped_column(LargeBinary)
+    picture_revision: Mapped[int] = mapped_column(Integer, server_default="0")

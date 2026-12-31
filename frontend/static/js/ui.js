@@ -137,6 +137,10 @@ supplierSignupForm?.addEventListener('submit', async (event) => {
       body: JSON.stringify({
         company: fields.get('company').trim(),
         city: fields.get('city').trim(),
+        bio: fields.get('bio') || '',
+        website: fields.get('website') || null,
+        inquiry_email: fields.get('inquiry_email') || null,
+        phone: fields.get('phone') || '',
         email: fields.get('email').trim(),
         password: fields.get('password'),
       }),
@@ -347,7 +351,9 @@ supplierSignupForm?.addEventListener('submit', async (event) => {
       pageRole = account ? role : 'guest';
       document.body.dataset.role = pageRole;
       if (pageRole === 'supplier' && supplierPage) {
-        window.StoffwendePageData?.render({business: {id: account.supplier_id, name: account.company, city: account.city}});
+        const response = await fetch('/api/suppliers/' + account.supplier_id + '/profile', {cache: 'no-store'});
+        if (!response.ok) throw new Error('Business profile unavailable');
+        window.StoffwendePageData?.render({business: await response.json()});
       } else {
         window.StoffwendePageData?.render({account: role === 'buyer' ? account : null});
       }

@@ -1,7 +1,5 @@
-from typing import Annotated
-
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, EmailStr, Field, SecretStr, StringConstraints
+from pydantic import BaseModel, EmailStr, Field, SecretStr
 from sqlalchemy import select
 from sqlalchemy.dialects.sqlite import insert
 
@@ -14,17 +12,14 @@ from .auth import (
 )
 from .config import SUPPLIER_COOKIE
 from .database import engine
-from .models import Supplier, SupplierAccount, SupplierSession
+from .models import Supplier, SupplierAccount, SupplierProfile, SupplierSession
+from .profiles import BusinessFields, router as profiles_router
 
 router = APIRouter()
-BusinessText = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
-]
+router.include_router(profiles_router)
 
 
-class SupplierRegistration(BaseModel):
-    company: BusinessText
-    city: BusinessText
+class SupplierRegistration(BusinessFields):
     email: EmailStr
     password: SecretStr = Field(min_length=8, max_length=128)
 
@@ -43,6 +38,7 @@ def register_supplier(
         supplier_id = db.execute(
             insert(Supplier).values(name=details.company, city=details.city)
         ).lastrowid
+        db.execute(insert(SupplierProfile).values(supplier_id=supplier_id, **details.contacts()))
         result = db.execute(
             insert(SupplierAccount)
             .values(
