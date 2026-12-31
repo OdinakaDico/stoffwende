@@ -17,6 +17,8 @@ async function loadCatalogue() {
     const listings = fabrics.map((fabric) => ({
       id: fabric.id,
       name: fabric.name,
+      status: fabric.status,
+      revision: fabric.revision,
       type: fabric.fabric_type,
       colour: fabric.colour,
       imageUrl: fabric.has_photo ? `/api/fabrics/${fabric.id}/photo` : fabric.image_url ?? null,

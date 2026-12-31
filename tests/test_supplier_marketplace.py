@@ -141,3 +141,37 @@ class SupplierMarketplaceTest(unittest.TestCase):
             self.seller.post("/api/buyers/logout").raise_for_status()
             self.assertEqual(self.seller.get("/api/buyers/me").status_code, 401)
             self.assertEqual(self.seller.get("/api/suppliers/me").status_code, 200)
+
+    def test_only_owner_can_manage_listing_and_paused_checkout_preserves_bag(self):
+        fabric_id = self.publish(self.seller, "Akwete", 100)
+        url = f"/api/suppliers/fabrics/{fabric_id}"
+        buyer = self.buyer
+        buyer.post("/api/bag/buyers/register", json={"email": "buyer@example.com",
+                   "password": "test-password-123"}).raise_for_status()
+        buyer.post("/api/bag/items", json={"fabric_id": fabric_id, "quantity_metres": 1,
+                                          "fulfilment": "pickup"}).raise_for_status()
+        other = self.client()
+        self.register_supplier(other, "another")
+        edit = dict(self.details("Akwete updated", 300), revision=1)
+        pause = {"status": "paused", "revision": 1}
+        self.assertEqual(buyer.put(url, json=edit).status_code, 401)
+        self.assertEqual(other.put(url, json=edit).status_code, 404)
+        self.assertEqual(other.patch(url + "/status", json=pause).status_code, 404)
+        self.seller.put(url, json=edit).raise_for_status()
+        self.assertEqual(self.seller.patch(url + "/status", json=pause).status_code, 409)
+        self.seller.patch(url + "/status", json={**pause, "revision": 2}).raise_for_status()
+        self.assertEqual(buyer.get("/api/fabrics", params={"q":"Akwete"}).json(), [])
+        self.assertEqual(buyer.post("/api/bag/checkout").status_code, 409)
+        self.assertEqual(len(buyer.get("/api/bag").json()["items"]), 1)
+        self.seller.patch(url + "/status", json={"status":"published", "revision":3}).raise_for_status()
+        buyer.post("/api/bag/checkout").raise_for_status()
+        self.assertEqual(self.seller.put(url, json={**edit, "revision":4}).status_code, 409)
+        self.assertEqual(buyer.get(f"/api/fabrics/{fabric_id}").json()["available_metres"], 7)
+
+        sold_out = {**edit, "revision": 5, "available_metres": 0}
+        self.seller.put(url, json=sold_out).raise_for_status()
+        self.assertEqual(buyer.get("/api/fabrics", params={"q": "Akwete"}).json(), [])
+        listing, = self.seller.get("/api/suppliers/fabrics").json()
+        self.assertEqual(listing["available_metres"], 0)
+        self.seller.put(url, json={**edit, "revision": listing["revision"]}).raise_for_status()
+        self.assertEqual(len(buyer.get("/api/fabrics", params={"q": "Akwete"}).json()), 1)

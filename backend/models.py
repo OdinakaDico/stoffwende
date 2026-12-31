@@ -40,6 +40,8 @@ class Fabric(Base):
     width_cm: Mapped[float] = mapped_column(Float)
     pickup: Mapped[bool] = mapped_column(Boolean)
     delivery_from_metres: Mapped[float | None] = mapped_column(Float)
+    status: Mapped[str] = mapped_column(String, server_default="published")
+    revision: Mapped[int] = mapped_column(Integer, server_default="1")
     region: Mapped[str] = mapped_column(String, server_default="")
     description: Mapped[str] = mapped_column(String, server_default="")
     delivery_fee_cents: Mapped[int] = mapped_column(Integer, server_default="0")

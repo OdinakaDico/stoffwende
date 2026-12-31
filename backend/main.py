@@ -53,6 +53,8 @@ class Fabric(BaseModel):
     description: str
     has_photo: bool
     delivery_fee_cents: int
+    status: Literal["published", "paused"]
+    revision: int
 
 
 @app.get("/api/fabrics", response_model=list[Fabric])
@@ -66,7 +68,7 @@ def catalogue(
     sort: Literal["featured", "price_asc", "price_desc"] = "featured",
 ):
     f = fabrics.c
-    statement = fabric_details.where(f.available_metres >= f.minimum_order_metres)
+    statement = fabric_details.where(f.status == "published", f.available_metres >= f.minimum_order_metres)
     if q.strip():
         searchable = (
             f.name + " " + f.fabric_type + " " + f.composition + " " + f.colour
@@ -113,7 +115,7 @@ def fabric_photo(fabric_id: int):
 @app.get("/api/fabrics/{fabric_id}", response_model=Fabric)
 def fabric(fabric_id: int):
     with engine.connect() as db:
-        row = db.execute(fabric_details.where(fabrics.c.id == fabric_id)).mappings().one_or_none()
+        row = db.execute(fabric_details.where(fabrics.c.id == fabric_id, fabrics.c.status == "published")).mappings().one_or_none()
     if row is None:
         raise HTTPException(404, "Fabric not found")
     return dict(row)
@@ -139,7 +141,7 @@ def api_home():
 
     return RedirectResponse("/shop/")
 
-class FabricCreate(BaseModel):
+class FabricTerms(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
         str_strip_whitespace=True,
@@ -151,7 +153,7 @@ class FabricCreate(BaseModel):
     colour: str = Field(min_length=1, max_length=80)
     composition: str = Field(min_length=1, max_length=200)
     price_cents_per_metre: int = Field(gt=0, le=2_147_483_647)
-    available_metres: float = Field(gt=0)
+    available_metres: float = Field(ge=0)
     minimum_order_metres: float = Field(gt=0)
     width_cm: float = Field(gt=0)
     pickup: bool
@@ -164,22 +166,25 @@ class FabricCreate(BaseModel):
 
     @model_validator(mode="after")
     def check_order_terms(self):
-        if self.minimum_order_metres > self.available_metres:
-            raise ValueError("The minimum order exceeds the available stock.")
-
         if self.delivery_from_metres is None:
             if self.delivery_fee_cents:
                 raise ValueError("A delivery fee requires seller delivery.")
             if not self.pickup:
                 raise ValueError("Offer pickup or enter a delivery minimum.")
-        elif not (
-            self.minimum_order_metres
-            <= self.delivery_from_metres
-            <= self.available_metres
-        ):
+        elif self.delivery_from_metres < self.minimum_order_metres:
             raise ValueError(
-                "The delivery minimum must be between the minimum order and available stock."
+                "The delivery minimum must be at least the minimum order."
             )
+        return self
+
+
+class FabricCreate(FabricTerms):
+    @model_validator(mode="after")
+    def check_opening_stock(self):
+        if self.minimum_order_metres > self.available_metres:
+            raise ValueError("The minimum order exceeds the available stock.")
+        if self.delivery_from_metres is not None and self.delivery_from_metres > self.available_metres:
+            raise ValueError("The delivery minimum exceeds the available stock.")
         return self
 
 
@@ -198,3 +203,42 @@ def publish_fabric(
         if image is not None:
             db.execute(FabricPhoto.__table__.insert().values(fabric_id=fabric_id, content=image))
         return dict(db.execute(fabric_details.where(fabrics.c.id == fabric_id)).mappings().one())
+
+
+class FabricEdit(FabricTerms):
+    revision: int = Field(ge=1)
+
+
+class ListingStatus(BaseModel):
+    status: Literal["published", "paused"]
+    revision: int = Field(ge=1)
+
+
+def update_owned_listing(db, fabric_id, supplier_id, revision, values):
+    owner = (fabrics.c.id == fabric_id) & (fabrics.c.supplier_id == supplier_id)
+    updated = db.execute(fabrics.update().where(owner, fabrics.c.revision == revision)
+                         .values(**values, revision=fabrics.c.revision + 1))
+    if not updated.rowcount:
+        if db.scalar(select(fabrics.c.id).where(owner)) is None:
+            raise HTTPException(404, "Listing not found.")
+        raise HTTPException(409, "This listing has changed. Refresh the workspace before updating it.")
+
+
+@app.put("/api/suppliers/fabrics/{fabric_id}", status_code=204)
+def edit_listing(fabric_id: int, details: FabricEdit, supplier: dict = Depends(get_current_supplier)):
+    image = listing_photo(details.photo) if details.photo is not None else None
+    with engine.begin() as db:
+        update_owned_listing(db, fabric_id, supplier["supplier_id"], details.revision,
+                             details.model_dump(exclude={"revision", "photo"}))
+        if image is not None:
+            photos = FabricPhoto.__table__
+            db.execute(photos.delete().where(photos.c.fabric_id == fabric_id))
+            db.execute(photos.insert().values(fabric_id=fabric_id, content=image))
+    return Response(status_code=204)
+
+
+@app.patch("/api/suppliers/fabrics/{fabric_id}/status", status_code=204)
+def set_listing_status(fabric_id: int, details: ListingStatus, supplier: dict = Depends(get_current_supplier)):
+    with engine.begin() as db:
+        update_owned_listing(db, fabric_id, supplier["supplier_id"], details.revision, {"status": details.status})
+    return Response(status_code=204)

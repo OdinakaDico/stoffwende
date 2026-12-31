@@ -216,7 +216,7 @@
       }
     }
     if (workspace) {
-      const statusForm=dialog.querySelector('[data-listing-status-form]');statusForm.hidden=false;
+      const statusForm=dialog.querySelector('[data-listing-status-form]');statusForm.hidden=false;statusForm.dataset.revision=value.revision;
       statusForm.elements.fabric_id.value=value.id;statusForm.elements.status.value=value.status==='published'?'paused':'published';
       statusForm.querySelector('button').textContent=value.status==='published'?'Pause listing':value.status==='draft'?'Publish listing':'Resume listing';
       const edit=makeEditor(value,`${dialogId}-edit`);if(edit){staging.append(edit);const button=dialog.querySelector('[data-edit-listing]');button.hidden=false;button.dataset.openDialog=edit.id;}
@@ -229,7 +229,7 @@
     editor.querySelector('h2').textContent='Edit fabric';
     editor.querySelectorAll('[id]').forEach(element=>{const old=element.id;element.id=`${id}-${old}`;editor.querySelectorAll('[data-preview-id]').forEach(input=>{if(input.dataset.previewId===old)input.dataset.previewId=element.id;});});
     editor.setAttribute('aria-labelledby', editor.querySelector('h2').id);
-    const form=editor.querySelector('form');form.dataset.listingId=value.id;
+    const form=editor.querySelector('form');form.dataset.listingId=value.id;form.dataset.revision=value.revision;
     for (const [name, fieldValue] of Object.entries({...value,delivery_minimum:value.deliveryMinimum})) {
       const input=form.elements.namedItem(name);if(!input||input.type==='file')continue;
       if(input.type==='checkbox'){input.checked=Boolean(fieldValue);continue;}
