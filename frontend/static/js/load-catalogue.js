@@ -6,6 +6,24 @@ async function loadCatalogue() {
   };
 
   try {
+    const publicPage = document.body.dataset.page === "business-profile";
+    let profileId;
+    if (publicPage) {
+      const requested = new URLSearchParams(location.search).get("supplier_id");
+      const message = document.querySelector("[data-business-empty]");
+      if (!requested || !/^[1-9]\d*$/.test(requested)) {
+        message.textContent = "Select a supplier from the marketplace to view their business profile.";
+        return;
+      }
+      const result = await fetch("/api/suppliers/" + requested + "/profile", {cache: "no-store"});
+      if (!result.ok) {
+        message.textContent = result.status === 404 ? "Business profile not found." : "Could not load the business profile.";
+        return;
+      }
+      const business = await result.json();
+      profileId = business.id;
+      window.StoffwendePageData.render({business});
+    }
     const workspace = document.body.dataset.page === "supplier-workspace";
     const response = await fetch(workspace ? "/api/suppliers/fabrics" : "/api/fabrics", {cache: "no-store"});
     if (!response.ok) {
@@ -14,7 +32,7 @@ async function loadCatalogue() {
 
     const fabrics = await response.json();
 
-    const listings = fabrics.map((fabric) => ({
+    const listings = fabrics.filter(fabric => !publicPage || fabric.supplier_id === profileId).map((fabric) => ({
       id: fabric.id,
       name: fabric.name,
       status: fabric.status,

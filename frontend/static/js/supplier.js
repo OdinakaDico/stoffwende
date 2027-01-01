@@ -1,4 +1,4 @@
-/* Supplier account view/edit controls. Backend callbacks are optional; no storage or requests. */
+/* Supplier account view/edit controls. */
 (() => {
   'use strict';
   const editors=[...document.querySelectorAll('[data-settings-editor]')];
@@ -74,6 +74,30 @@
     }catch(error){mode(form,true);status(form,error.message||'Changes could not be saved. Try again.',true);}
     finally{busy(form,false);}
   }
+  async function saveToAccount(path, payload) {
+    const response = await fetch('/api/suppliers/me/' + path, {
+      method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(typeof data.detail === 'string' ? data.detail : 'Please check the profile fields and try again.');
+    }
+    return data;
+  }
+  handlers.saveBusiness = business => saveToAccount('profile', {
+    company: business.name, city: business.city, bio: business.bio, website: business.website || null,
+    inquiry_email: business.inquiryEmail || null, phone: business.phone, revision: business.revision
+  });
+  handlers.saveProfilePicture = async ({file}) => {
+    if (file.size > 3 * 1024 * 1024) throw new Error('Choose a picture up to 3 MB.');
+    const photo = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = () => reject(new Error('Could not read the selected picture.'));
+      reader.readAsDataURL(file);
+    });
+    return saveToAccount('picture', {photo});
+  };
   editors.forEach(form=>{
     snapshots.set(form,values(form));mode(form,false);
     form.querySelector('[data-settings-edit]').addEventListener('click',()=>{

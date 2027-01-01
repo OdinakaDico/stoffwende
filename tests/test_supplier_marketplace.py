@@ -175,3 +175,28 @@ class SupplierMarketplaceTest(unittest.TestCase):
         self.assertEqual(listing["available_metres"], 0)
         self.seller.put(url, json={**edit, "revision": listing["revision"]}).raise_for_status()
         self.assertEqual(len(buyer.get("/api/fabrics", params={"q": "Akwete"}).json()), 1)
+
+    def test_public_profile_exposes_only_business_fields_and_survives_login(self):
+        owner = self.client()
+        credentials = {"email": "weaver-profile@example.com", "password": "test-password-123"}
+        fields = {"company": "Akwete Weavers", "city": "Passau", "bio": "Handwoven cotton",
+                  "inquiry_email": "info@example.com", "website": "https://example.com/", "phone": "+49 123"}
+        account = owner.post("/api/suppliers/register", json={**credentials, **fields}).json()
+        url = f"/api/suppliers/{account['supplier_id']}/profile"
+        original = self.buyer.get(url).json()
+        self.assertEqual(original["inquiryEmail"], fields["inquiry_email"])
+        self.assertNotIn(credentials["email"], str(original))
+        self.assertEqual(original["bio"], fields["bio"])
+        changes = {**fields, "company": "Akwete Studio", "inquiry_email": None, "revision": 0}
+        self.assertEqual(self.buyer.put("/api/suppliers/me/profile", json=changes).status_code, 401)
+        self.seller.put("/api/suppliers/me/profile", json=changes).raise_for_status()
+        self.assertEqual(self.buyer.get(url).json(), original)
+        owner.put("/api/suppliers/me/profile", json=changes).raise_for_status()
+        self.assertEqual(owner.put("/api/suppliers/me/profile", json=changes).status_code, 409)
+        self.assertEqual(owner.put("/api/suppliers/me/profile", json={**changes, "website": "file:///tmp/x"}).status_code, 422)
+        self.assertEqual(owner.put("/api/suppliers/me/picture", json={"photo":"bm9wZQ=="}).status_code, 422)
+        owner.post("/api/suppliers/logout").raise_for_status()
+        owner.post("/api/suppliers/login", json=credentials).raise_for_status()
+        self.assertEqual(owner.get("/api/suppliers/me").json()["company"], changes["company"])
+        self.assertEqual(self.buyer.get(url).json()["inquiryEmail"], "")
+        self.assertEqual(self.buyer.get("/api/suppliers/99999/profile").status_code, 404)

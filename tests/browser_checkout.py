@@ -139,6 +139,33 @@ def test_marketplace(browser):
     expect(buyer.locator("dialog[open] [data-detail-image] img")).to_have_attribute(
         "src", saved_card.locator(".product-visual img").get_attribute("src")
     )
+    supplier.goto("/shop/supplier-account.html")
+    business = supplier.locator('[data-settings-editor="business"]')
+    expect(business.locator('[name="company"]')).to_have_value("Weavers")
+    supplier.locator("summary").filter(has_text="Business information").click()
+    business.locator("[data-settings-edit]").click()
+    fill_fields(business, {"company": "Akwete Studio", "bio": "Woven in small batches.",
+                           "inquiry_email": "contact@example.com"})
+    business.locator("[type=submit]").click()
+    expect(business.locator("[data-settings-status]")).to_have_text("Changes saved.")
+    picture = supplier.locator('[data-settings-editor="picture"]')
+    supplier.locator("summary").filter(has_text="Profile picture").click()
+    picture.locator("[data-settings-edit]").click()
+    picture.locator('input[type="file"]').set_input_files({
+        "name": "studio.png", "mimeType": "image/png", "buffer": image.getvalue()
+    })
+    picture.locator("[type=submit]").click()
+    expect(picture.locator("[data-settings-status]")).to_have_text("Changes saved.")
+    supplier.reload()
+    expect(business.locator('[name="company"]')).to_have_value("Akwete Studio")
+    buyer.goto("/shop/buyer_marketplace.html")
+    buyer.locator(".product-card").filter(has_text=name).get_by_role("link", name="Akwete Studio").click()
+    expect(buyer.locator("[data-business-name]")).to_have_text("Akwete Studio")
+    expect(buyer.locator("[data-business-bio]")).to_have_text("Woven in small batches.")
+    expect(buyer.locator("[data-business-contact]")).to_contain_text("contact@example.com")
+    expect(buyer.locator("[data-business-avatar] img")).to_have_count(1)
+    expect(buyer.locator(".product-card")).to_have_count(1)
+    expect(buyer.locator(".product-card")).to_contain_text(name)
     assert not errors, errors
     context.close()
 
